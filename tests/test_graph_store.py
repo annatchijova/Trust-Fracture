@@ -90,6 +90,17 @@ def test_create_node_rejects_reserved_property_keys(tmp_path: Path) -> None:
             )
 
 
+def test_create_node_rejects_duplicate_global_id(tmp_path: Path) -> None:
+    with GraphStore(tmp_path / "level1.rl") as store:
+        store.create_node(NodeType.AGENT, "shared-id", provenance="unit-test")
+
+        with pytest.raises(GraphStoreError, match="node id 'shared-id' already exists"):
+            store.create_node(NodeType.RESOURCE, "shared-id", provenance="unit-test")
+
+        assert store.count_nodes(NodeType.AGENT) == 1
+        assert store.count_nodes(NodeType.RESOURCE) == 0
+
+
 def test_create_relationship_rejects_ambiguous_duplicate_id(tmp_path: Path) -> None:
     """Regression for the Level 2 red-team finding: MATCH (a {id: $sid}),
     (b {id: $tid}) used to resolve ambiguously when two nodes of
@@ -97,7 +108,10 @@ def test_create_relationship_rejects_ambiguous_duplicate_id(tmp_path: Path) -> N
     silently writing one relationship per collision."""
     with GraphStore(tmp_path / "level1.rl") as store:
         store.create_node(NodeType.AGENT, "shared-id", provenance="unit-test")
-        store.create_node(NodeType.RESOURCE, "shared-id", provenance="unit-test")
+        store._db.execute(
+            "CREATE (n:Resource {id: $id, provenance: $provenance})",
+            {"id": "shared-id", "provenance": "corrupt-test-fixture"},
+        )
         store.create_node(NodeType.OPERATION, "op-1", provenance="unit-test")
 
         with pytest.raises(GraphStoreError):
@@ -112,6 +126,37 @@ def test_create_relationship_rejects_ambiguous_duplicate_id(tmp_path: Path) -> N
 
         rows = list(store._db.execute("MATCH ()-[r:TARGETS]->() RETURN r"))
         assert len(rows) == 0
+
+
+def test_create_relationship_rejects_duplicate_global_id(tmp_path: Path) -> None:
+    with GraphStore(tmp_path / "level1.rl") as store:
+        store.create_node(NodeType.AGENT, "agent-1", provenance="unit-test")
+        store.create_node(NodeType.TOOL, "tool-1", provenance="unit-test")
+        store.create_node(NodeType.RESOURCE, "resource-1", provenance="unit-test")
+        store.create_relationship(
+            RelationshipType.INVOKES,
+            "agent-1",
+            "tool-1",
+            relationship_id="shared-rel-id",
+            epistemic_status=EpistemicStatus.FACT,
+            provenance="unit-test",
+        )
+
+        with pytest.raises(
+            GraphStoreError,
+            match="relationship id 'shared-rel-id' already exists",
+        ):
+            store.create_relationship(
+                RelationshipType.TARGETS,
+                "tool-1",
+                "resource-1",
+                relationship_id="shared-rel-id",
+                epistemic_status=EpistemicStatus.FACT,
+                provenance="unit-test",
+            )
+
+        rows = list(store._db.execute("MATCH ()-[r]->() RETURN r"))
+        assert len(rows) == 1
 
 
 def test_create_relationship_rejects_nonexistent_node(tmp_path: Path) -> None:

@@ -18,24 +18,30 @@ def load_scenario_into_store(scenario_path: str | Path, store: GraphStore) -> Sc
     raw = load_scenario_file(scenario_path)
     graph = normalize_scenario(raw, source=str(scenario_path))
 
-    for node in graph.nodes:
-        store.create_node(
-            node.node_type,
-            node.node_id,
-            node.properties,
-            provenance=node.provenance,
+    with store.transaction():
+        store.require_scenario_ids_available(
+            (node.node_id for node in graph.nodes),
+            (rel.relationship_id for rel in graph.relationships),
         )
 
-    for rel in graph.relationships:
-        store.create_relationship(
-            rel.rel_type,
-            rel.source_id,
-            rel.target_id,
-            relationship_id=rel.relationship_id,
-            epistemic_status=rel.epistemic_status,
-            provenance=rel.provenance,
-            run_id=rel.run_id,
-            observed_at=rel.observed_at,
-        )
+        for node in graph.nodes:
+            store.create_node(
+                node.node_type,
+                node.node_id,
+                node.properties,
+                provenance=node.provenance,
+            )
+
+        for rel in graph.relationships:
+            store.create_relationship(
+                rel.rel_type,
+                rel.source_id,
+                rel.target_id,
+                relationship_id=rel.relationship_id,
+                epistemic_status=rel.epistemic_status,
+                provenance=rel.provenance,
+                run_id=rel.run_id,
+                observed_at=rel.observed_at,
+            )
 
     return graph

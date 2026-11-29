@@ -39,12 +39,34 @@ def test_observe_refuses_to_append_to_recorded_event(database: Path) -> None:
 def test_legacy_event_with_repeated_membership_ids_cannot_back_a_path(database: Path) -> None:
     with GraphStore(database) as store:
         store.create_node(NodeType.TRACE_EVENT, "legacy-event", provenance="legacy-fixture")
-        for node_id in ("agent-1", "tool-1"):
-            store.create_relationship(
-                RelationshipType.OBSERVED_IN, node_id, "legacy-event",
-                relationship_id="legacy-membership", epistemic_status=EpistemicStatus.FACT,
-                provenance="legacy-fixture", observed_at=OBSERVED_AT,
-            )
+        store.create_relationship(
+            RelationshipType.OBSERVED_IN, "agent-1", "legacy-event",
+            relationship_id="legacy-membership", epistemic_status=EpistemicStatus.FACT,
+            provenance="legacy-fixture", observed_at=OBSERVED_AT,
+        )
+        # Simulate a corrupt pre-invariant database. The public write API now
+        # rejects this duplicate, but the read path must still fail closed.
+        store._db.execute(
+            """
+            MATCH (node {id: $node_id}), (event:TraceEvent {id: $event_id})
+            CREATE (node)-[r:OBSERVED_IN {
+                id: $relationship_id,
+                epistemic_status: $epistemic_status,
+                provenance: $provenance,
+                schema_version: $schema_version,
+                observed_at: $observed_at
+            }]->(event)
+            """,
+            {
+                "node_id": "tool-1",
+                "event_id": "legacy-event",
+                "relationship_id": "legacy-membership",
+                "epistemic_status": EpistemicStatus.FACT.value,
+                "provenance": "legacy-fixture",
+                "schema_version": "1",
+                "observed_at": OBSERVED_AT,
+            },
+        )
         assert store.common_trace_events("agent-1", "tool-1") == ()
 
 

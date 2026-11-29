@@ -3,10 +3,11 @@
 from pathlib import Path
 
 from click.testing import CliRunner
+import pytest
 
 from trust_fracture.cli import main
 from trust_fracture.findings import EpistemicState, classify_path_observation
-from trust_fracture.graph_store import GraphStore
+from trust_fracture.graph_store import GraphStore, GraphStoreError
 from trust_fracture.query import find_bounded_paths
 from trust_fracture.schema import EpistemicStatus, RelationshipType
 
@@ -52,5 +53,12 @@ def test_only_explicit_unambiguous_relationship_is_observed(tmp_path: Path) -> N
             "rel-1": EpistemicState.OBSERVED_FLOW,
             "parallel": EpistemicState.POTENTIAL_PATH,
         }
-        add_parallel(store, "rel-1")
-        assert states(store) == dict.fromkeys(("rel-1", "parallel"), EpistemicState.POTENTIAL_PATH)
+        with pytest.raises(
+            GraphStoreError,
+            match="relationship id 'rel-1' already exists",
+        ):
+            add_parallel(store, "rel-1")
+        assert states(store) == {
+            "rel-1": EpistemicState.OBSERVED_FLOW,
+            "parallel": EpistemicState.POTENTIAL_PATH,
+        }

@@ -9,7 +9,7 @@ normalization) or evaluate rules (layer 5).
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -97,6 +97,36 @@ class GraphStore:
         else:
             self._db.autocommit = True
 
+    def require_scenario_ids_available(
+        self, node_ids: Iterable[str], relationship_ids: Iterable[str]
+    ) -> None:
+        """Reject scenario identifiers already present in this database."""
+        for node_id in node_ids:
+            self._require_node_id_absent(node_id)
+
+        for relationship_id in relationship_ids:
+            self._require_relationship_id_absent(relationship_id)
+
+    def _require_node_id_absent(self, node_id: str) -> None:
+        count = self._db.execute(
+            "MATCH (n {id: $id}) RETURN count(n) AS n", {"id": node_id}
+        ).single()["n"]
+        if count:
+            raise GraphStoreError(
+                f"node id {node_id!r} already exists; node IDs must be globally unique"
+            )
+
+    def _require_relationship_id_absent(self, relationship_id: str) -> None:
+        count = self._db.execute(
+            "MATCH ()-[r]->() WHERE r.id = $id RETURN count(r) AS n",
+            {"id": relationship_id},
+        ).single()["n"]
+        if count:
+            raise GraphStoreError(
+                f"relationship id {relationship_id!r} already exists; "
+                "relationship IDs must be globally unique"
+            )
+
     def create_node(
         self,
         node_type: NodeType,
@@ -105,6 +135,7 @@ class GraphStore:
         *,
         provenance: str,
     ) -> None:
+        self._require_node_id_absent(node_id)
         for key in properties:
             if key in _RESERVED_NODE_FIELDS:
                 raise GraphStoreError(
@@ -156,6 +187,7 @@ class GraphStore:
         observed_at: str | None = None,
         observed_relationship_id: str | None = None,
     ) -> None:
+        self._require_relationship_id_absent(relationship_id)
         if observed_relationship_id is not None:
             if rel_type is not RelationshipType.OBSERVED_IN:
                 raise GraphStoreError("only OBSERVED_IN may record an observed relationship ID")
@@ -187,10 +219,8 @@ class GraphStore:
 
         # Confirmed by the Level 2 red-team review: without this check,
         # MATCH (a {id: $sid}), (b {id: $tid}) resolves ambiguously when
-        # ids collide across node types (nothing in GraphStore itself
-        # enforces global id uniqueness -- only normalization.py's
-        # scenario-ingestion path does, which Level 2+ engine code calling
-        # this method directly does not go through), and the subsequent
+        # ids collide across node types (the low-level Relate store does not
+        # enforce global id uniqueness), and the subsequent
         # CREATE then runs once per matched (a, b) pair -- silently
         # writing one relationship per collision instead of the single
         # edge the caller asked for.
