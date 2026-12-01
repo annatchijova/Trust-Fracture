@@ -16,6 +16,7 @@ import click
 
 from trust_fracture.authority import analyze_authority
 from trust_fracture.boundaries import boundary_crossings
+from trust_fracture.control_cli import register_control_commands
 from trust_fracture.evidence import seal
 from trust_fracture.findings import build_finding
 from trust_fracture.graph_store import GraphStore, GraphStoreError
@@ -248,6 +249,9 @@ def seal_finding_command(
         click.echo(f"Sealed finding ({finding.epistemic_state.value}) written to {out_path}")
     else:
         click.echo(output)
+
+
+register_control_commands(main)
 
 
 if __name__ == "__main__":

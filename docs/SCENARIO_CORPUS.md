@@ -31,8 +31,9 @@ safe.
 The protected variants include a `Control` node to record the modeled
 isolation intent. The current graph schema has no relationship that says a
 control interrupts a particular route, and Level 4 does not evaluate control
-effectiveness. Connecting controls to paths and comparing their effects
-belongs to Level 5.
+effectiveness. Level 5 adds explicit candidate bindings and a separate two-route
+[control comparison fixture](CONTROL_ANALYSIS.md). These Level 4 controls
+retain their original descriptive-only meaning.
 
 ## Run an investigation
 

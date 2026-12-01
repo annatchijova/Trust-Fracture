@@ -289,6 +289,7 @@ class GraphStore:
         *,
         max_hops: int,
         relationship_types: frozenset[RelationshipType],
+        max_paths: int | None = None,
     ) -> list[dict[str, Any]]:
         """Bounded-reachability raw path fetch, restricted to
         `relationship_types` and traversed without regard to each edge's
@@ -307,18 +308,24 @@ class GraphStore:
             )
         if not relationship_types:
             raise GraphStoreError("relationship_types must be non-empty")
+        if max_paths is not None and (type(max_paths) is not int or not 1 <= max_paths <= 1000):
+            raise GraphStoreError("max_paths must be an integer between 1 and 1000")
         # relationship_types comes from a closed enum (schema.RelationshipType)
         # and max_hops is validated as a bounded int above -- both safe to
         # interpolate. Cypher's variable-length pattern bound is not
         # parameterizable (confirmed empirically: relate, like standard
         # Cypher, requires a literal integer range here).
-        type_pattern = "|".join(rel_type.value for rel_type in relationship_types)
+        type_pattern = "|".join(sorted(rel_type.value for rel_type in relationship_types))
+        row_limit = "" if max_paths is None else f" LIMIT {max_paths + 1}"
         cursor = self._db.execute(
             "MATCH p = (src {id: $source_id})-[:%s*1..%d]-(dst {id: $target_id}) RETURN p"
-            % (type_pattern, max_hops),
+            % (type_pattern, max_hops) + row_limit,
             {"source_id": source_id, "target_id": target_id},
         )
-        return [row["p"].to_dict() for row in cursor]
+        paths = [row["p"].to_dict() for row in cursor]
+        if max_paths is not None and len(paths) > max_paths:
+            raise GraphStoreError(f"path budget exceeded ({max_paths}); narrow the investigation")
+        return paths
 
     def outgoing_related_ids(
         self, node_id: str, rel_type: RelationshipType
@@ -372,6 +379,30 @@ class GraphStore:
             {"a": node_a_id, "b": node_b_id, "edge_id": relationship_id},
         )
         return tuple(row["id"] for row in cursor)
+
+    def get_node_record(self, node_id: str) -> dict[str, Any]:
+        """Return one typed node; missing or ambiguous IDs fail closed (ADR-002)."""
+        rows = self._db.execute(
+            "MATCH (n {id: $id}) RETURN n", {"id": node_id}
+        ).fetch(2)
+        if len(rows) != 1:
+            raise GraphStoreError(f"node {node_id!r} must exist exactly once")
+        return dict(rows[0]["n"].to_dict())
+
+    def get_relationship_record(self, relationship_id: str) -> dict[str, Any]:
+        """Return one edge with stored endpoints and metadata, without SDK IDs."""
+        rows = self._db.execute(
+            "MATCH (a)-[r]->(b) WHERE r.id = $id "
+            "RETURN a.id AS source, b.id AS target, type(r) AS kind, r",
+            {"id": relationship_id},
+        ).fetch(2)
+        if len(rows) != 1:
+            raise GraphStoreError(f"propagation relationship {relationship_id!r} must exist exactly once")
+        row = rows[0]
+        return {
+            "source_id": row["source"], "target_id": row["target"],
+            "type": row["kind"], "properties": dict(row["r"].properties),
+        }
 
     def get_node(self, node_id: str) -> dict[str, Scalar] | None:
         # relate's Cursor.single() raises ResultNotSingleError on zero rows

@@ -76,6 +76,18 @@ No arbitrary confidence percentage is stored. If a later level introduces
 a scoped uncertainty measure, it is documented at the point it is added,
 per `docs/EPISTEMIC_MODEL.md`.
 
+## Explicit structural control bindings (Level 5)
+
+A Control can opt into structural analysis with the scalar property
+`interrupts_relationship_id`, naming exactly one existing propagation
+relationship. This is a modeled candidate intervention, not evidence of an
+observed block. Selected controls are validated against unique persisted
+IDs; missing, ambiguous, or non-propagation references fail closed. Control
+nodes without a binding keep their descriptive meaning. The property uses
+the existing schema-1 extensible scalar map; reports carry a separate
+analysis schema version. See [ADR-002](decisions/ADR-002-structural-control-comparison.md)
+and [the CLI workflow](CONTROL_ANALYSIS.md).
+
 ## Illustrative queries (unverified against a live Relate instance)
 
 Bounded reachability between a source and a target, capped in hop count to

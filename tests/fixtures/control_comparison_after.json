@@ -1,0 +1,169 @@
+{
+  "nodes": [
+    {
+      "type": "DataSource",
+      "id": "source",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "source"
+      }
+    },
+    {
+      "type": "Agent",
+      "id": "agent",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "agent"
+      }
+    },
+    {
+      "type": "Tool",
+      "id": "tool",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "tool"
+      }
+    },
+    {
+      "type": "Agent",
+      "id": "bypass-agent",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "bypass-agent"
+      }
+    },
+    {
+      "type": "Tool",
+      "id": "bypass-tool",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "bypass-tool"
+      }
+    },
+    {
+      "type": "Operation",
+      "id": "operation",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "operation"
+      }
+    },
+    {
+      "type": "Resource",
+      "id": "target",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "target"
+      }
+    },
+    {
+      "type": "Permission",
+      "id": "permission",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "permission"
+      }
+    },
+    {
+      "type": "Policy",
+      "id": "policy",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "policy"
+      }
+    },
+    {
+      "type": "Control",
+      "id": "control-main",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "control-main",
+        "interrupts_relationship_id": "read-main"
+      }
+    },
+    {
+      "type": "Control",
+      "id": "control-bypass",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "control-bypass",
+        "interrupts_relationship_id": "read-bypass"
+      }
+    },
+    {
+      "type": "Control",
+      "id": "control-shared",
+      "provenance": "synthetic-level5",
+      "properties": {
+        "name": "control-shared",
+        "interrupts_relationship_id": "target-edge"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "type": "INVOKES",
+      "id": "invoke-main",
+      "source": "agent",
+      "target": "tool",
+      "epistemic_status": "derived",
+      "provenance": "synthetic-level5"
+    },
+    {
+      "type": "INVOKES",
+      "id": "operate-main",
+      "source": "tool",
+      "target": "operation",
+      "epistemic_status": "derived",
+      "provenance": "synthetic-level5"
+    },
+    {
+      "type": "INVOKES",
+      "id": "invoke-bypass",
+      "source": "bypass-agent",
+      "target": "bypass-tool",
+      "epistemic_status": "derived",
+      "provenance": "synthetic-level5"
+    },
+    {
+      "type": "INVOKES",
+      "id": "operate-bypass",
+      "source": "bypass-tool",
+      "target": "operation",
+      "epistemic_status": "derived",
+      "provenance": "synthetic-level5"
+    },
+    {
+      "type": "TARGETS",
+      "id": "target-edge",
+      "source": "operation",
+      "target": "target",
+      "epistemic_status": "fact",
+      "provenance": "synthetic-level5"
+    },
+    {
+      "type": "REQUIRES_PERMISSION",
+      "id": "requires",
+      "source": "operation",
+      "target": "permission",
+      "epistemic_status": "fact",
+      "provenance": "synthetic-level5"
+    },
+    {
+      "type": "HAS_PERMISSION",
+      "id": "holds",
+      "source": "tool",
+      "target": "permission",
+      "epistemic_status": "fact",
+      "provenance": "synthetic-level5"
+    },
+    {
+      "type": "GOVERNED_BY",
+      "id": "governance",
+      "source": "operation",
+      "target": "policy",
+      "epistemic_status": "fact",
+      "provenance": "synthetic-level5"
+    }
+  ]
+}

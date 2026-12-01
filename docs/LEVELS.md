@@ -139,7 +139,12 @@ graph, no scripted verdicts.
 
 ## Level 5 — Control analysis and before/after comparison
 
-**Status: Not started**
+**Status: Done.** Explicit Control bindings name candidate relationship cuts.
+The read-only `analyze-controls` command reports their bounded path coverage;
+`compare-configurations` queries separate persisted snapshots and seals the
+before/after investigations and their structural differences. Both report
+`WARN / structural_model_only`, never runtime control effectiveness.
+See [control analysis](CONTROL_ANALYSIS.md) and [ADR-002](decisions/ADR-002-structural-control-comparison.md).
 
 Control nodes and the analysis of which controls interrupt which paths;
 dominator- or cut-based analysis where the investigation actually calls for

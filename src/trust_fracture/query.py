@@ -125,6 +125,7 @@ def find_bounded_paths(
     target_id: str,
     *,
     max_hops: int = DEFAULT_MAX_HOPS,
+    max_paths: int | None = None,
 ) -> PathFindingResult:
     """Every path of at most `max_hops` propagation-relevant relationships
     (schema.PROPAGATION_RELATIONSHIP_TYPES) connecting `source_id` and
@@ -136,6 +137,7 @@ def find_bounded_paths(
         target_id,
         max_hops=max_hops,
         relationship_types=PROPAGATION_RELATIONSHIP_TYPES,
+        max_paths=max_paths,
     )
 
     structural_paths: list[StructuralPath] = []
