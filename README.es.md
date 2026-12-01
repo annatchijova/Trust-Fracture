@@ -6,7 +6,7 @@ Cuando un agente de IA lee contenido externo y puede invocar operaciones privile
 
 Trust Fracture es una herramienta de línea de comandos para investigar esas preguntas. Cargá una descripción del sistema y registrá las observaciones de traza que tengas. La herramienta guarda agentes, herramientas, fuentes, operaciones, permisos y políticas en un grafo de Relate. Podés explorar rutas con un límite de saltos, revisar la autoridad del actor y generar un hallazgo sellado con su evidencia y sus límites.
 
-**En construcción.** El grafo, la CLI de investigación y el sellado de hallazgos ya se pueden usar. El corpus incluye seis controles negativos. El resto del corpus, el análisis de controles y la interfaz visual siguen en el plan de trabajo. [Plan de construcción](docs/LEVELS.md)
+**En construcción.** El sitio del proyecto está en construcción; este repositorio ofrece una CLI funcional, todavía no una interfaz web. El grafo, la CLI de investigación y el sellado de hallazgos ya se pueden usar. El corpus contiene tres escenarios de investigación, cada uno con variantes vulnerable y protegida, además de seis controles negativos. El análisis de controles y la interfaz visual siguen en el plan de trabajo. [Plan de construcción](docs/LEVELS.md)
 
 ## Qué dice un hallazgo
 
@@ -42,6 +42,7 @@ La CLI devuelve `POTENTIAL_PATH` y el verificador confirma que el digest coincid
 
 - La [arquitectura](docs/ARCHITECTURE.md) recorre el flujo desde la carga hasta los hallazgos.
 - El [modelo de grafo](docs/GRAPH_MODEL.md) define los tipos de nodos, sus relaciones y su procedencia.
+- El [corpus de escenarios](docs/SCENARIO_CORPUS.md) describe los casos sintéticos de investigación y sus límites.
 - El [modelo de amenazas](docs/THREAT_MODEL.md) define los supuestos y las fronteras de confianza.
 - El [registro de decisión sobre Relate](docs/decisions/ADR-001-language-selection.md) explica la elección del almacenamiento.
 

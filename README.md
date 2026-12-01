@@ -6,7 +6,7 @@ When an AI agent reads external content and can invoke privileged operations, an
 
 Trust Fracture is a CLI for investigating those questions. Give it a description of the system and the trace observations you have. It stores agents, tools, sources, operations, permissions, and policies in a Relate graph. You can inspect a bounded route, check the actor's authority, and produce a sealed finding that records the evidence and its limitations.
 
-**Under construction.** The graph, investigation CLI, and sealed findings are usable today. The scenario corpus includes six negative controls. The broader corpus, control analysis, and visual interface are planned work. [Build roadmap](docs/LEVELS.md)
+**Under construction.** The project site is under construction; this repository currently provides a working CLI, not a web interface. The graph, investigation CLI, and sealed findings are usable today. The scenario corpus contains three investigation scenarios, each with vulnerable and protected variants, plus six negative controls. Control analysis and a visual interface remain planned work. [Build roadmap](docs/LEVELS.md)
 
 ## What a finding says
 
@@ -42,6 +42,7 @@ The CLI reports `POTENTIAL_PATH` and the verifier reports a matching digest. To 
 
 - The [architecture](docs/ARCHITECTURE.md) traces the pipeline from ingestion to findings.
 - The [graph model](docs/GRAPH_MODEL.md) defines node types, relationships, and their provenance.
+- The [scenario corpus](docs/SCENARIO_CORPUS.md) describes the synthetic investigation cases and their limits.
 - The [threat model](docs/THREAT_MODEL.md) defines the assumptions and trust boundaries.
 - The [Relate decision record](docs/decisions/ADR-001-language-selection.md) explains the storage choice.
 

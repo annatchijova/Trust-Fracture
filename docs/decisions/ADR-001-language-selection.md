@@ -16,8 +16,9 @@ skipped or simulated.
 
 ## 1. Is the language actually open?
 
-Not imposed by the hackathon rules. Relate itself imposes a floor: whichever
-language we pick must have a working path to Relate's embedded engine. This
+The task does not impose a language restriction. Relate itself imposes a
+floor: whichever language we pick must have a working path to Relate's
+embedded engine. This
 floor is satisfied by Rust, Python, Node.js/TypeScript, Java, Go, Swift, and
 .NET (verified below), so the choice among the three candidates the
 mega-prompt named remains genuinely open.
@@ -75,14 +76,12 @@ lack of a matching force.
    as the primary quality gate (mega-prompt §12), not incidental — the spec
    explicitly wants tests designed to refute conclusions, not just confirm
    the happy path.
-5. **Solo build, ~3 calendar weeks** (2026-11-20 start referenced against the
-   hackathon's 2026-11-11 opening, 2026-12-11 18:00 PST deadline), with
-   several other competitions running in parallel (per project memory). Build
-   velocity and debuggability under time pressure are real, not soft,
-   constraints.
-6. **Judge reproducibility**: a judge with general technical skill but not
-   necessarily deep security-research background must clone, install, and
-   run this without personal assistance (mega-prompt §22). Relate's own
+5. **Solo build, ~3 calendar weeks** (2026-11-20 to 2026-12-11 18:00 PST),
+   with other projects running in parallel (per project notes). Build velocity
+   and debuggability under time pressure are real constraints.
+6. **External-reviewer reproducibility**: a reviewer with general technical
+   skill but not necessarily deep security-research background must be able
+   to clone, install, and run this without personal assistance. Relate's own
    installer (`curl | bash`) is required in every scenario regardless of our
    language choice, which caps how much "zero-dependency" advantage a static
    binary can actually buy us here.
@@ -133,8 +132,8 @@ What it costs: no first-party exact-rational type (bignum/Fraction is a
   frontend before the engine works, which removes TypeScript's main
   distinguishing advantage).
 Where the guarantee ends: type soundness is erased at runtime and does not
-  extend to the npm dependency surface, which is wide for a hackathon
-  timeline to audit.
+  extend to the npm dependency surface, which is wide for the available time
+  to audit.
 Why not Python: Python's `fractions.Fraction` and `hashlib` solve the
   deterministic-core numeric force out of the standard library; TypeScript
   would need an added dependency (e.g. a bignum/rational library) to reach
@@ -160,10 +159,9 @@ What it costs: no compile-time enforcement that a float never reaches a
   sealed value — this becomes a runtime-checked invariant (a boundary
   assertion plus a dedicated determinism test that hashes the same result
   twice and across process restarts), not a type-system guarantee.
-  Distribution to judges needs a Python interpreter + `pip install`
-  (mitigated: a pinned `requirements.txt` plus a `venv` bootstrap script is
-  a two-command judge experience, and they already need Relate's own
-  installer regardless).
+  Users need a Python interpreter + `pip install` (mitigated by a pinned
+  `requirements.txt` and a `venv` bootstrap script); they also need Relate's
+  own installer regardless of the client language.
 Where the guarantee ends: Python gives us nothing by itself for the actual
   security conclusions — authority modeling, boundary definitions, and
   evidence linkage still have to be designed correctly; the language only
@@ -216,13 +214,13 @@ memory-safety-under-hostile-binary-input (which this domain's threat model
 does not actually present). Strongest argument for it: compile-time
 enforcement of the no-float invariant is a strictly stronger guarantee than
 a runtime-checked one, and a single static binary is marginally easier for
-a judge to run than a Python environment.
+an external reviewer to run than a Python environment.
 
 **Attempt to falsify the winner (Python):** Is the velocity advantage
 measured or assumed? It is assumed, based on the author's documented prior
-delivery pattern on multi-level, test-heavy, solo-built hackathon projects
-in both Python and Rust (project memory shows both used successfully under
-deadline pressure) — not a Python-specific claim, an honest "unmeasured for
+delivery pattern on multi-level, test-heavy, solo-built projects in both
+Python and Rust (project notes show both used successfully under deadline
+pressure) — not a Python-specific claim, an honest "unmeasured for
 this project" plus a reopen trigger (below) if the assumption breaks during
 the Phase 3 vertical spike. Is this chosen for prestige or because it is
 easy to generate? No — Rust is at least as easy for the model to generate;
@@ -241,7 +239,7 @@ not a genuine tie, so no tie-breaker is invoked.
 
 ## 9. Depth
 
-Full derivation applied: this is a security-relevant, hackathon-judged,
+Full derivation applied: this is a security-relevant, deadline-bound,
 three-week architectural commitment with a mandated deterministic/sealed
 core — exactly the stakes level this skill reserves full depth for.
 
@@ -270,10 +268,10 @@ Guarantees we're NOT getting:
   would give us this; we substitute a runtime boundary assertion and a
   determinism test instead, and treat any future violation as a test
   failure, not a silent bug).
-- A dependency-free single-binary judge experience (Python needs an
+- A dependency-free single-binary install experience (Python needs an
   interpreter and `pip install`; mitigated with a pinned `requirements.txt`
-  and a one-command bootstrap script, and judges already need Relate's own
-  installer regardless of our language).
+  and a one-command bootstrap script. Relate's own installer is required
+  regardless of language.
 
 Rejected:
 - **TypeScript/Node** — lost on the deterministic-core numeric force and

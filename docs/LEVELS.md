@@ -60,7 +60,7 @@ evidence" instead of guessing.
 
 ## Level 1 — Persisted, epistemically-typed graph core
 
-**Status: Not started**
+**Status: Done.** The repository contains typed graph ingestion, persisted Relate storage, and CLI inspection.
 
 Ingest a minimal description of an AI agent system (agents, tools, data
 sources, permissions, operations) into Relate as typed nodes and
@@ -77,7 +77,7 @@ Carries forward: the schema and metadata shape every later level builds on.
 
 ## Level 2 — Path and boundary investigation
 
-**Status: Not started**
+**Status: Done.** The repository contains bounded path search, boundary analysis, and authority assessment.
 
 Bounded reachability queries between a chosen untrusted source and a chosen
 privileged operation. Explicit, formally defined trust boundaries (content
@@ -97,7 +97,7 @@ epistemic tagging; nothing here speaks more confidently than its evidence.
 
 ## Level 3 — Evidence and verdict layer
 
-**Status: Not started**
+**Status: Done.** The repository contains trace-backed epistemic classifications, sealed findings, and an independent verifier.
 
 TraceEvent and Evidence nodes; the full epistemic state machine
 (`POTENTIAL_PATH` / `OBSERVED_FLOW` / `VERIFIED_POLICY_VIOLATION` /
@@ -114,12 +114,14 @@ and sealed; no retrofit onto existing data was needed.
 
 ## Level 4 — Scenario corpus
 
-**Status: In progress.** The six negative controls run with
-`python -m pytest -q tests/test_negative_controls.py`. They use a synthetic
-catalog graph, the live Relate store, and the independent seal verifier.
-The blocked case records a synthetic denial and has a partially observed
-route with a `POTENTIAL_PATH` finding. Control effectiveness requires
-additional evidence.
+**Status: Done.** The six negative controls run with
+`python -m pytest -q tests/test_negative_controls.py`. Three synthetic scenario
+pairs also run through the CLI, sealed-finding path, and independent verifier
+in `tests/test_investigation_scenarios.py`. Vulnerable variants report
+`POTENTIAL_PATH`; protected variants report `INSUFFICIENT_EVIDENCE` because
+the fixture contains no route. Neither result establishes real-world control
+effectiveness; the blocked negative control records only a synthetic denial.
+See the [scenario corpus](SCENARIO_CORPUS.md) for the model and its limits.
 
 The three investigation scenarios (tool-output injection, retrieved-document
 injection, confused deputy), each with a vulnerable and a protected variant,
