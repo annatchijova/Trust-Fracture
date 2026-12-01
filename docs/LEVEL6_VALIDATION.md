@@ -43,9 +43,9 @@ states when the sealed JSON contains more; the JSON remains complete. The
 renderer has no query-time authority and no interactive server. It does not
 authenticate evidence sources beyond the existing digest contract.
 
-The next Level 6 slice is the query cookbook. An interactive web interface is
-still deferred until a concrete investigative task shows that static reports
-are insufficient.
+The query cookbook is now available in [QUERY_COOKBOOK.md](QUERY_COOKBOOK.md).
+An interactive web interface is still deferred until a concrete investigative
+task shows that static reports are insufficient.
 
 ## Skills used
 

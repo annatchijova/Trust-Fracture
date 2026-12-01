@@ -45,6 +45,7 @@ The CLI reports `POTENTIAL_PATH` and the verifier reports a matching digest. To 
 - The [scenario corpus](docs/SCENARIO_CORPUS.md) describes the synthetic investigation cases and their limits.
 - [Control analysis](docs/CONTROL_ANALYSIS.md) evaluates explicit candidate cuts and compares persisted before/after snapshots.
 - [Readable reports](docs/REPORTING.md) explains how to export a sealed JSON result as a self-contained HTML view.
+- The [query cookbook](docs/QUERY_COOKBOOK.md) gives repeatable CLI recipes and clearly bounded Cypher examples.
 - [Level 6 validation](docs/LEVEL6_VALIDATION.md) records the report boundary, tests, and remaining scope.
 - The [threat model](docs/THREAT_MODEL.md) defines the assumptions and trust boundaries.
 - The [Relate decision record](docs/decisions/ADR-001-language-selection.md) explains the storage choice.

@@ -45,6 +45,7 @@ La CLI devuelve `POTENTIAL_PATH` y el verificador confirma que el digest coincid
 - El [corpus de escenarios](docs/SCENARIO_CORPUS.md) describe los casos sintéticos de investigación y sus límites.
 - El [análisis de controles](docs/CONTROL_ANALYSIS.md) evalúa cortes propuestos y compara configuraciones persistidas antes/después.
 - Los [reportes legibles](docs/REPORTING.md) explican cómo exportar un resultado JSON sellado como HTML autocontenido.
+- El [recetario de consultas](docs/QUERY_COOKBOOK.md) ofrece recetas repetibles de la CLI y ejemplos de Cypher con límites explícitos.
 - La [validación del nivel 6](docs/LEVEL6_VALIDATION.md) registra los límites, las pruebas y lo que queda pendiente.
 - El [modelo de amenazas](docs/THREAT_MODEL.md) define los supuestos y las fronteras de confianza.
 - El [registro de decisión sobre Relate](docs/decisions/ADR-001-language-selection.md) explica la elección del almacenamiento.
