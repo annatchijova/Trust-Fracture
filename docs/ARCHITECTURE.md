@@ -32,9 +32,10 @@ by the system never acquires authority over how it is evaluated:
    `CLAUDE.md` §5.2 (canonical, type-tagged, versioned serialization;
    SHA-256 digest; an independent, stdlib-only verifier). This is where a
    finding becomes immutable.
-7. **Presentation** — the CLI. Renders findings, exports reports,
-   provides the before/after comparison view. Never computes a verdict
-   itself; it only displays what Layer 6 has already sealed.
+7. **Presentation** — the CLI and its read-only HTML/SVG exporter. Renders
+   findings, exports reports, and provides the before/after comparison view.
+   It never computes a verdict itself; it only displays what the deterministic
+   engine has already sealed. An interactive web server remains deferred.
 
 Data flows strictly downward from 1→7 for ingestion and strictly upward
 from 3→7 for a query/investigation — no layer skips another to shortcut a
@@ -84,10 +85,11 @@ in `ADR-001`.
 
 ## What this architecture defers, and why
 
-- A web or graphical frontend is deferred entirely (Level 6, stretch
-  only) — the mega-scope instruction behind this project is explicit
-  that the engine must work before any visualization is considered, and
-  no visualization has yet been shown to add real investigative value.
+- An interactive web or graphical frontend is deferred (Level 6, stretch
+  only). The current static HTML/SVG report exists because it reduces the
+  cost of inspecting sealed paths without adding a server, client runtime, or
+  second source of truth. More visualization requires evidence that it adds
+  investigative value rather than decoration.
 - A hosted/paid LLM API is not required for the core product to function;
   if used at all, it is an optional narration layer per the section
   above, not a dependency of the investigation engine itself.

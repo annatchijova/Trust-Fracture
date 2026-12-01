@@ -6,7 +6,7 @@ Cuando un agente de IA lee contenido externo y puede invocar operaciones privile
 
 Trust Fracture es una herramienta de línea de comandos para investigar esas preguntas. Cargá una descripción del sistema y registrá las observaciones de traza que tengas. La herramienta guarda agentes, herramientas, fuentes, operaciones, permisos y políticas en un grafo de Relate. Podés explorar rutas con un límite de saltos, revisar la autoridad del actor y generar un hallazgo sellado con su evidencia y sus límites.
 
-**En construcción.** El sitio del proyecto está en construcción; este repositorio ofrece una CLI funcional, todavía no una interfaz web. El grafo, la CLI de investigación y el sellado de hallazgos ya se pueden usar. El corpus contiene tres escenarios de investigación, cada uno con variantes vulnerable y protegida, además de seis controles negativos. El análisis estructural de controles y la comparación sellada antes/después ya están disponibles. La interfaz visual sigue en el plan de trabajo. [Plan de construcción](docs/LEVELS.md)
+**En construcción.** El sitio del proyecto está en construcción; este repositorio ofrece una CLI funcional y reportes HTML/SVG estáticos, todavía no una interfaz web interactiva. El grafo, la CLI de investigación y el sellado de hallazgos ya se pueden usar. El corpus contiene tres escenarios de investigación, cada uno con variantes vulnerable y protegida, además de seis controles negativos. El análisis estructural de controles y la comparación sellada antes/después ya están disponibles. [Plan de construcción](docs/LEVELS.md)
 
 ## Qué dice un hallazgo
 
@@ -44,6 +44,8 @@ La CLI devuelve `POTENTIAL_PATH` y el verificador confirma que el digest coincid
 - El [modelo de grafo](docs/GRAPH_MODEL.md) define los tipos de nodos, sus relaciones y su procedencia.
 - El [corpus de escenarios](docs/SCENARIO_CORPUS.md) describe los casos sintéticos de investigación y sus límites.
 - El [análisis de controles](docs/CONTROL_ANALYSIS.md) evalúa cortes propuestos y compara configuraciones persistidas antes/después.
+- Los [reportes legibles](docs/REPORTING.md) explican cómo exportar un resultado JSON sellado como HTML autocontenido.
+- La [validación del nivel 6](docs/LEVEL6_VALIDATION.md) registra los límites, las pruebas y lo que queda pendiente.
 - El [modelo de amenazas](docs/THREAT_MODEL.md) define los supuestos y las fronteras de confianza.
 - El [registro de decisión sobre Relate](docs/decisions/ADR-001-language-selection.md) explica la elección del almacenamiento.
 

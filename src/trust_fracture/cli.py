@@ -24,6 +24,7 @@ from trust_fracture.ingestion import IngestionError
 from trust_fracture.loader import load_scenario_into_store
 from trust_fracture.normalization import NormalizationError
 from trust_fracture.query import DEFAULT_MAX_HOPS, find_bounded_paths
+from trust_fracture.report import ReportError, render_report, unique_json_object
 from trust_fracture.schema import EpistemicStatus, NodeType, RelationshipType
 
 
@@ -252,6 +253,45 @@ def seal_finding_command(
 
 
 register_control_commands(main)
+
+
+@main.command("render-report")
+@click.argument("report_file", type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--out",
+    "out_path",
+    type=click.Path(dir_okay=False),
+    help="Write self-contained HTML to this path (default: stdout).",
+)
+def render_report_command(report_file: str, out_path: str | None) -> None:
+    """Render a verified sealed JSON report as a self-contained HTML view."""
+    try:
+        with open(report_file, encoding="utf-8") as stream:
+            document = json.load(stream, object_pairs_hook=unique_json_object)
+        if not isinstance(document, dict):
+            raise ReportError("report JSON must contain an object envelope")
+        html = render_report(document)
+    except (OSError, ValueError, ReportError) as exc:
+        raise click.ClickException(f"cannot render report: {exc}") from exc
+
+    if not out_path or out_path == "-":
+        click.echo(html)
+        return
+    destination = Path(out_path)
+    try:
+        if destination.samefile(report_file):
+            raise click.ClickException("HTML output must differ from the sealed JSON report")
+    except FileNotFoundError:
+        pass
+    try:
+        with click.open_file(out_path, "w", encoding="utf-8", atomic=True) as stream:
+            stream.write(html)
+    except OSError as exc:
+        click.echo(html)
+        raise click.ClickException(
+            f"could not save HTML; rendered report returned on stdout: {exc}"
+        ) from exc
+    click.echo(f"HTML report written to {out_path}")
 
 
 if __name__ == "__main__":

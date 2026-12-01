@@ -162,11 +162,14 @@ and "after" states, so the comparison itself is auditable.
 
 ## Level 6 — CLI ergonomics and export polish (stretch)
 
-**Status: Not started**
+**Status: In progress.** The repository has a read-only `render-report` command
+that turns a verified sealed JSON artifact into a self-contained HTML report
+with a compact SVG path view. The sealed JSON remains the source of truth; the
+HTML is presentation only. See [readable reports](REPORTING.md).
 
-Richer report formatting, a documented query cookbook for direct Cypher
-investigation, and a lightweight visualization only if it is shown to add
-real investigative value rather than decoration.
+Remaining work is a documented query cookbook for direct Cypher investigation
+and a decision about whether additional visualization adds investigative value
+beyond the current path view.
 
 This is explicitly the first level dropped if time runs out. If reached,
 it still inherits every invariant above; if not reached, Level 5 already
