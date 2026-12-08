@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from trust_fracture.evidence import canonicalize, seal, verify_seal
-from trust_fracture.findings import build_finding
+from trust_fracture.findings import build_path_records, build_snapshot_payload
 from trust_fracture.graph_store import GraphStore, GraphStoreError
 from trust_fracture.query import DEFAULT_MAX_HOPS, PathFindingResult, find_bounded_paths
 from trust_fracture.schema import PROPAGATION_RELATIONSHIP_TYPES, SCHEMA_VERSION, NodeType
@@ -108,21 +108,6 @@ def _paths(store: GraphStore, source_id: str, target_id: str, max_hops: int) -> 
     return result
 
 
-def _path_records(result: PathFindingResult) -> list[dict[str, Any]]:
-    records = {}
-    for path in result.paths:
-        record = {
-            'nodes': [{'id': node.node_id, 'type': node.node_type.value} for node in path.nodes],
-            'edges': [{
-                'id': edge.relationship_id, 'type': edge.rel_type.value,
-                'source_id': edge.source_id, 'target_id': edge.target_id,
-                'epistemic_status': edge.epistemic_status.value, 'provenance': edge.provenance,
-            } for edge in path.edges],
-        }
-        records[canonicalize(record)] = record
-    return [records[key] for key in sorted(records)]
-
-
 def _topology_key(path: dict[str, Any]) -> bytes:
     return canonicalize({
         'nodes': path['nodes'],
@@ -131,7 +116,7 @@ def _topology_key(path: dict[str, Any]) -> bytes:
 
 
 def _analysis(result: PathFindingResult, bindings: list[dict[str, Any]]) -> dict[str, Any]:
-    paths = _path_records(result)
+    paths = build_path_records(result)
     removed_ids = {binding['interrupts_relationship_id'] for binding in bindings}
     interrupted = [path for path in paths if any(edge['id'] in removed_ids for edge in path['edges'])]
     remaining = [path for path in paths if not any(edge['id'] in removed_ids for edge in path['edges'])]
@@ -168,13 +153,10 @@ def analyze_controls(
 def _snapshot(
     store: GraphStore, result: PathFindingResult, *, actor_id: str, operation_id: str, finding_id: str,
 ) -> dict[str, Any]:
-    finding = build_finding(store, result, actor_id=actor_id, operation_id=operation_id, finding_id=finding_id)
-    payload = {
-        'artifact_type': 'investigation_snapshot',
-        'analysis_schema_version': ANALYSIS_SCHEMA_VERSION,
-        'analysis_rule_version': ANALYSIS_RULE_VERSION,
-        'finding': finding.to_payload(), 'paths': _path_records(result),
-    }
+    payload = build_snapshot_payload(
+        store, result, actor_id=actor_id, operation_id=operation_id, finding_id=finding_id,
+        analysis_schema_version=ANALYSIS_SCHEMA_VERSION, analysis_rule_version=ANALYSIS_RULE_VERSION,
+    )
     sealed = seal(payload, sealed_at='')
     if not verify_seal(sealed):
         raise GraphStoreError('snapshot seal failed verification')
@@ -205,8 +187,8 @@ def compare_configurations(
     before_result = _paths(before, source_id, target_id, max_hops)
     after_result = _paths(after, source_id, target_id, max_hops)
     analysis = _analysis(before_result, bindings)
-    old = {_topology_key(path): path for path in _path_records(before_result)}
-    new = {_topology_key(path): path for path in _path_records(after_result)}
+    old = {_topology_key(path): path for path in build_path_records(before_result)}
+    new = {_topology_key(path): path for path in build_path_records(after_result)}
     predicted = {_topology_key(path) for path in analysis['remaining_paths']}
     persisting = sorted(old.keys() & new.keys())
     return {

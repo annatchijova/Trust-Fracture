@@ -64,7 +64,10 @@ class GraphStore:
     """
 
     def __init__(self, path: str | Path, *, read_only: bool = False) -> None:
-        self._db = relate.connect(str(path), read_only=read_only)
+        try:
+            self._db = relate.connect(str(path), read_only=read_only)
+        except relate.Error as exc:
+            raise GraphStoreError(str(exc)) from exc
 
     def __enter__(self) -> "GraphStore":
         return self
@@ -80,6 +83,18 @@ class GraphStore:
     def close(self) -> None:
         self._db.close()
 
+    def _execute(self, query: str, params: dict[str, Scalar] | None = None) -> Any:
+        """The one place this project's own exception type learns about a
+        native Relate failure (e.g. a locked-storage error from a
+        concurrent writer, docs/SECURITY_REVIEW_LEVEL4.md) -- every other
+        layer only ever needs to catch GraphStoreError."""
+        try:
+            if params is None:
+                return self._db.execute(query)
+            return self._db.execute(query, params)
+        except relate.Error as exc:
+            raise GraphStoreError(str(exc)) from exc
+
     @contextmanager
     def transaction(self) -> Iterator[None]:
         """Commit related statements together on this store's connection."""
@@ -89,6 +104,10 @@ class GraphStore:
         try:
             yield
             self._db.commit()
+        except relate.Error as exc:
+            self._db.rollback()
+            self._db.autocommit = True
+            raise GraphStoreError(str(exc)) from exc
         except BaseException:
             self._db.rollback()
             # Enabling autocommit can commit an open transaction.
@@ -108,7 +127,7 @@ class GraphStore:
             self._require_relationship_id_absent(relationship_id)
 
     def _require_node_id_absent(self, node_id: str) -> None:
-        count = self._db.execute(
+        count = self._execute(
             "MATCH (n {id: $id}) RETURN count(n) AS n", {"id": node_id}
         ).single()["n"]
         if count:
@@ -117,7 +136,7 @@ class GraphStore:
             )
 
     def _require_relationship_id_absent(self, relationship_id: str) -> None:
-        count = self._db.execute(
+        count = self._execute(
             "MATCH ()-[r]->() WHERE r.id = $id RETURN count(r) AS n",
             {"id": relationship_id},
         ).single()["n"]
@@ -156,13 +175,13 @@ class GraphStore:
             **properties,
         }
         assignments = ", ".join(f"{key}: ${key}" for key in params)
-        self._db.execute(
+        self._execute(
             f"CREATE (n:{node_type.value} {{{assignments}}})",
             params,
         )
 
     def _require_exactly_one_node(self, node_id: str) -> None:
-        count = self._db.execute(
+        count = self._execute(
             "MATCH (n {id: $id}) RETURN count(n) AS n", {"id": node_id}
         ).single()["n"]
         if count == 0:
@@ -228,7 +247,7 @@ class GraphStore:
         self._require_exactly_one_node(target_id)
 
         if rel_type in OBSERVATION_ONLY_TYPES:
-            trace_count = self._db.execute(
+            trace_count = self._execute(
                 "MATCH (event:TraceEvent {id: $id}) RETURN count(event) AS n",
                 {"id": target_id},
             ).single()["n"]
@@ -246,7 +265,7 @@ class GraphStore:
             "observed_at": observed_at,
             "observed_relationship_id": observed_relationship_id,
         }
-        self._db.execute(
+        self._execute(
             """
             MATCH (a {id: $sid}), (b {id: $tid})
             CREATE (a)-[r:%s {
@@ -264,7 +283,7 @@ class GraphStore:
         )
 
     def count_nodes(self, node_type: NodeType) -> int:
-        row = self._db.execute(
+        row = self._execute(
             f"MATCH (n:{node_type.value}) RETURN count(n) AS n"
         ).single()
         count = row["n"]
@@ -317,7 +336,7 @@ class GraphStore:
         # Cypher, requires a literal integer range here).
         type_pattern = "|".join(sorted(rel_type.value for rel_type in relationship_types))
         row_limit = "" if max_paths is None else f" LIMIT {max_paths + 1}"
-        cursor = self._db.execute(
+        cursor = self._execute(
             "MATCH p = (src {id: $source_id})-[:%s*1..%d]-(dst {id: $target_id}) RETURN p"
             % (type_pattern, max_hops) + row_limit,
             {"source_id": source_id, "target_id": target_id},
@@ -335,21 +354,21 @@ class GraphStore:
         HAS_PERMISSION, and GOVERNED_BY -- a single generic query rather
         than three near-identical ones, since all three are "one hop,
         fixed relationship type, return the neighbor's id"."""
-        cursor = self._db.execute(
+        cursor = self._execute(
             f"MATCH (a {{id: $id}})-[:{rel_type.value}]->(b) RETURN b.id AS id",
             {"id": node_id},
         )
         return tuple(row["id"] for row in cursor)
 
     def has_trace_members(self, trace_event_id: str) -> bool:
-        row = self._db.execute(
+        row = self._execute(
             "MATCH ()-[:OBSERVED_IN]->(t:TraceEvent {id: $id}) RETURN count(t) AS n",
             {"id": trace_event_id},
         ).single()
         return bool(row["n"])
 
     def _observable_relationship_endpoints(self, relationship_id: str) -> frozenset[str] | None:
-        rows = self._db.execute(
+        rows = self._execute(
             "MATCH (a)-[r]->(b) WHERE r.id = $id "
             "RETURN a.id AS source, b.id AS target, type(r) AS kind",
             {"id": relationship_id},
@@ -366,7 +385,7 @@ class GraphStore:
             relationship_id
         ) != frozenset((node_a_id, node_b_id)):
             return ()
-        cursor = self._db.execute(
+        cursor = self._execute(
             "MATCH (a {id: $a})-[left:OBSERVED_IN]->(t:TraceEvent)"
             "<-[right:OBSERVED_IN]-(b {id: $b}) "
             "WHERE $edge_id IS NULL OR "
@@ -382,7 +401,7 @@ class GraphStore:
 
     def get_node_record(self, node_id: str) -> dict[str, Any]:
         """Return one typed node; missing or ambiguous IDs fail closed (ADR-002)."""
-        rows = self._db.execute(
+        rows = self._execute(
             "MATCH (n {id: $id}) RETURN n", {"id": node_id}
         ).fetch(2)
         if len(rows) != 1:
@@ -391,7 +410,7 @@ class GraphStore:
 
     def get_relationship_record(self, relationship_id: str) -> dict[str, Any]:
         """Return one edge with stored endpoints and metadata, without SDK IDs."""
-        rows = self._db.execute(
+        rows = self._execute(
             "MATCH (a)-[r]->(b) WHERE r.id = $id "
             "RETURN a.id AS source, b.id AS target, type(r) AS kind, r",
             {"id": relationship_id},
@@ -410,7 +429,7 @@ class GraphStore:
         # the skill doc's prose alone) -- fetch(2) and check the count
         # ourselves instead of relying on single()'s exception as control
         # flow for the ordinary "not found" case.
-        rows = self._db.execute(
+        rows = self._execute(
             "MATCH (n {id: $id}) RETURN n AS n", {"id": node_id}
         ).fetch(2)
         if not rows:

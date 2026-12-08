@@ -13,6 +13,7 @@ from enum import Enum
 from typing import Any
 
 from trust_fracture.authority import analyze_authority
+from trust_fracture.evidence import canonicalize
 from trust_fracture.graph_store import GraphStore
 from trust_fracture.query import PathFindingResult, StructuralPath
 from trust_fracture.schema import SCHEMA_VERSION
@@ -235,3 +236,50 @@ def build_finding(
         trace_event_ids=best_trace_event_ids,
         limitations=limitations,
     )
+
+
+def build_path_records(path_result: PathFindingResult) -> list[dict[str, Any]]:
+    """Canonical, deduplicated node/edge path shape shared by every sealed
+    artifact that shows bounded paths visually (control_analysis,
+    configuration_comparison, investigation_snapshot). Moved here from
+    controls.py so both it and this module's own snapshot builder share
+    one shape-building function, never two divergent copies."""
+    records = {}
+    for path in path_result.paths:
+        record = {
+            'nodes': [{'id': node.node_id, 'type': node.node_type.value} for node in path.nodes],
+            'edges': [{
+                'id': edge.relationship_id, 'type': edge.rel_type.value,
+                'source_id': edge.source_id, 'target_id': edge.target_id,
+                'epistemic_status': edge.epistemic_status.value, 'provenance': edge.provenance,
+            } for edge in path.edges],
+        }
+        records[canonicalize(record)] = record
+    return [records[key] for key in sorted(records)]
+
+
+def build_snapshot_payload(
+    store: GraphStore,
+    path_result: PathFindingResult,
+    *,
+    actor_id: str,
+    operation_id: str,
+    finding_id: str,
+    analysis_schema_version: str,
+    analysis_rule_version: str,
+) -> dict[str, Any]:
+    """The unsealed 'investigation_snapshot' artifact shape: a Finding plus
+    its supporting bounded paths. Callers (controls.py's before/after
+    snapshots, the read-only web viewer's seal-and-view page) decide the
+    schema/rule version tags that fit their own analysis context and
+    whether/when to seal() the result -- this function never seals."""
+    finding = build_finding(
+        store, path_result, actor_id=actor_id, operation_id=operation_id, finding_id=finding_id
+    )
+    return {
+        'artifact_type': 'investigation_snapshot',
+        'analysis_schema_version': analysis_schema_version,
+        'analysis_rule_version': analysis_rule_version,
+        'finding': finding.to_payload(),
+        'paths': build_path_records(path_result),
+    }

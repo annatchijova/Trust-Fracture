@@ -27,7 +27,23 @@ it has no network requests, JavaScript dependency, or external asset.
 The page shows the artifact type, bounded source and target, status, digest,
 the recorded path chains, a compact graph view, and the limitations carried by
 the sealed payload. When a report has more than 24 paths, the diagram shows a
-bounded visual sample and says so; the original JSON remains complete.
+bounded visual sample and says so; the original JSON remains complete. Any
+edge in the diagram that crosses a formally defined trust boundary
+(`docs/THREAT_MODEL.md`) is drawn as a dashed, differently-colored line with
+a tooltip naming the boundary -- the same crossings the `investigate` CLI
+command already prints as text. The page also follows the viewer's OS/browser
+dark-mode preference.
+
+`render-report` also accepts a bare `investigation_snapshot` artifact -- the
+same shape `compare-configurations` already nests inside a comparison's
+`before`/`after` (built by `findings.build_snapshot_payload`), now also
+renderable on its own. Its status column shows the underlying Level 3
+epistemic state (`POTENTIAL_PATH`, `OBSERVED_FLOW`, etc.) rather than a
+`guarantee_level`, since this artifact carries no separate guarantee field.
+The `seal-finding` command's own output keeps its existing, separately
+tested schema (`finding_id`/`path_node_ids`, no `artifact_type`) unchanged;
+the Level 7 read-only web viewer (`docs/LEVELS.md`) is what currently
+produces a standalone `investigation_snapshot` for this renderer.
 
 Verify the JSON independently before sharing it:
 
@@ -43,5 +59,9 @@ convenient presentation beside the sealed artifact, not a replacement for it.
 
 The report view is intended to reduce the cost of inspecting evidence, not to
 become a second application. The deterministic engine and the independent
-verifier remain the authority. A future query cookbook can add repeatable
-investigation recipes without adding a server or a visual graph editor.
+verifier remain the authority. The query cookbook (`docs/QUERY_COOKBOOK.md`)
+adds repeatable investigation recipes without a visual graph editor. A local,
+read-only web viewer does now exist (`trust-fracture serve`,
+[ADR-003](decisions/ADR-003-local-read-only-web-viewer.md)) -- it renders
+sealed artifacts through this exact same `render_report` function, byte for
+byte, so this stays the one presentation path rather than a second one.

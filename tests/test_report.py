@@ -137,6 +137,76 @@ def test_render_report_summarizes_configuration_changes() -> None:
     assert "False" in html
 
 
+def test_render_report_has_a_dark_mode_override() -> None:
+    document = seal(
+        {"artifact_type": "control_analysis", "interrupted_paths": [], "remaining_paths": []},
+        sealed_at="2026-12-01T00:00:00Z",
+    ).to_json_dict()
+    html = render_report(document)
+    assert "prefers-color-scheme: dark" in html
+    assert "color-scheme: light dark" in html
+
+
+def test_render_report_marks_boundary_crossing_edges_in_the_svg() -> None:
+    crossing_payload = {
+        "artifact_type": "control_analysis",
+        "interrupted_paths": [],
+        "remaining_paths": [{
+            "nodes": [
+                {"id": "doc-1", "type": "DataSource"},
+                {"id": "agent-1", "type": "Agent"},
+            ],
+            "edges": [],
+        }],
+    }
+    no_crossing_payload = {
+        "artifact_type": "control_analysis",
+        "interrupted_paths": [],
+        "remaining_paths": [{
+            "nodes": [
+                {"id": "tool-1", "type": "Tool"},
+                {"id": "op-1", "type": "Operation"},
+            ],
+            "edges": [],
+        }],
+    }
+    crossing_html = render_report(seal(crossing_payload, sealed_at="2026-12-01T00:00:00Z").to_json_dict())
+    no_crossing_html = render_report(seal(no_crossing_payload, sealed_at="2026-12-01T00:00:00Z").to_json_dict())
+    assert 'class="edge boundary-edge"' in crossing_html
+    assert "content-vs-execution-context" in crossing_html
+    assert 'class="edge boundary-edge"' not in no_crossing_html
+
+
+def test_render_report_renders_a_bare_investigation_snapshot() -> None:
+    document = seal(
+        {
+            "artifact_type": "investigation_snapshot",
+            "analysis_schema_version": "1",
+            "analysis_rule_version": "bounded-path-snapshot-v1",
+            "finding": {
+                "finding_id": "f1",
+                "source_id": "doc-1",
+                "target_id": "op-1",
+                "epistemic_state": "POTENTIAL_PATH",
+                "limitations": ["no TraceEvent evidence was found backing this path end to end"],
+            },
+            "paths": [{
+                "nodes": [
+                    {"id": "doc-1", "type": "DataSource"},
+                    {"id": "op-1", "type": "Operation"},
+                ],
+                "edges": [],
+            }],
+        },
+        sealed_at="2026-12-01T00:00:00Z",
+    ).to_json_dict()
+    html = render_report(document)
+    assert "POTENTIAL_PATH" in html
+    assert "doc-1" in html and "op-1" in html
+    assert "no TraceEvent evidence" in html
+    assert "not recorded" in html
+
+
 def test_render_report_rejects_a_malformed_control_analysis() -> None:
     document = seal(
         {

@@ -8,7 +8,6 @@ is no verdict yet at Level 1 -- that is Level 3).
 from __future__ import annotations
 
 import json
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -26,9 +25,11 @@ from trust_fracture.normalization import NormalizationError
 from trust_fracture.query import DEFAULT_MAX_HOPS, find_bounded_paths
 from trust_fracture.report import ReportError, render_report, unique_json_object
 from trust_fracture.schema import EpistemicStatus, NodeType, RelationshipType
+from trust_fracture.web import WebViewerError, make_server
 
 
 @click.group()
+@click.version_option(package_name="trust-fracture")
 def main() -> None:
     """Trust Fracture: graph-based investigation of trust-boundary
     violations in AI agent systems."""
@@ -49,8 +50,7 @@ def load_command(scenario_file: str, database_path: str) -> None:
         with GraphStore(database_path) as store:
             graph = load_scenario_into_store(scenario_file, store)
     except (IngestionError, NormalizationError, GraphStoreError) as exc:
-        click.echo(f"error: {exc}", err=True)
-        sys.exit(1)
+        raise click.ClickException(str(exc)) from exc
 
     click.echo(
         f"Loaded {len(graph.nodes)} node(s) and {len(graph.relationships)} "
@@ -68,11 +68,14 @@ def load_command(scenario_file: str, database_path: str) -> None:
 )
 def inspect_command(database_path: str) -> None:
     """Print node counts per type for an existing database, read-only."""
-    with GraphStore(database_path, read_only=True) as store:
-        for node_type in NodeType:
-            count = store.count_nodes(node_type)
-            if count:
-                click.echo(f"{node_type.value}: {count}")
+    try:
+        with GraphStore(database_path, read_only=True) as store:
+            for node_type in NodeType:
+                count = store.count_nodes(node_type)
+                if count:
+                    click.echo(f"{node_type.value}: {count}")
+    except GraphStoreError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @main.command("investigate")
@@ -96,21 +99,24 @@ def investigate_command(
 ) -> None:
     """Bounded reachability + trust-boundary crossings between a source
     and an operation. Never claims more than structural possibility."""
-    with GraphStore(database_path, read_only=True) as store:
-        result = find_bounded_paths(store, source_id, target_id, max_hops=max_hops)
+    try:
+        with GraphStore(database_path, read_only=True) as store:
+            result = find_bounded_paths(store, source_id, target_id, max_hops=max_hops)
 
-        click.echo(f"epistemic_label: {result.EPISTEMIC_LABEL}")
-        click.echo(f"paths found: {len(result.paths)} (max_hops={max_hops})")
+            click.echo(f"epistemic_label: {result.EPISTEMIC_LABEL}")
+            click.echo(f"paths found: {len(result.paths)} (max_hops={max_hops})")
 
-        for index, path in enumerate(result.paths):
-            node_chain = " -> ".join(f"{n.node_type.value}:{n.node_id}" for n in path.nodes)
-            click.echo(f"\npath {index}: {node_chain}")
-            click.echo(f"  all edges stored as fact: {path.all_facts}")
-            for edge, boundary in boundary_crossings(path):
-                click.echo(
-                    f"  crosses boundary [{boundary.boundary_id}] at "
-                    f"{edge.source_id} -> {edge.target_id} ({boundary.description})"
-                )
+            for index, path in enumerate(result.paths):
+                node_chain = " -> ".join(f"{n.node_type.value}:{n.node_id}" for n in path.nodes)
+                click.echo(f"\npath {index}: {node_chain}")
+                click.echo(f"  all edges stored as fact: {path.all_facts}")
+                for edge, boundary in boundary_crossings(path):
+                    click.echo(
+                        f"  crosses boundary [{boundary.boundary_id}] at "
+                        f"{edge.source_id} -> {edge.target_id} ({boundary.description})"
+                    )
+    except GraphStoreError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @main.command("authority")
@@ -126,9 +132,12 @@ def investigate_command(
 def authority_command(database_path: str, actor_id: str, operation_id: str) -> None:
     """Permission possession vs. policy governance for one actor/operation
     pair. Never collapses either into 'authorized'."""
-    with GraphStore(database_path, read_only=True) as store:
-        assessment = analyze_authority(store, actor_id, operation_id)
-        click.echo(assessment.note)
+    try:
+        with GraphStore(database_path, read_only=True) as store:
+            assessment = analyze_authority(store, actor_id, operation_id)
+            click.echo(assessment.note)
+    except GraphStoreError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @main.command("observe")
@@ -164,8 +173,7 @@ def observe_command(
     it (docs/EPISTEMIC_MODEL.md, B -> C evidence). This is the only
     command that lets a path be promoted past structural possibility."""
     if len(node_ids) < 2 or len(set(node_ids)) != len(node_ids):
-        click.echo("error: --node requires at least two distinct IDs without repeats", err=True)
-        sys.exit(1)
+        raise click.UsageError("--node requires at least two distinct IDs without repeats")
     if relationship_id is not None and len(node_ids) != 2:
         raise click.UsageError("--relationship requires exactly two endpoint nodes")
 
@@ -187,8 +195,7 @@ def observe_command(
                     observed_relationship_id=relationship_id,
                 )
     except GraphStoreError as exc:
-        click.echo(f"error: {exc}", err=True)
-        sys.exit(1)
+        raise click.ClickException(str(exc)) from exc
 
     click.echo(f"Recorded {trace_event_id} observing {len(node_ids)} node(s)")
 
@@ -292,6 +299,43 @@ def render_report_command(report_file: str, out_path: str | None) -> None:
             f"could not save HTML; rendered report returned on stdout: {exc}"
         ) from exc
     click.echo(f"HTML report written to {out_path}")
+
+
+@main.command("serve")
+@click.option(
+    "--database",
+    "database_path",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="Relate database path to serve, read-only.",
+)
+@click.option("--host", default="127.0.0.1", show_default=True, help="Bind address.")
+@click.option("--port", default=8765, show_default=True, type=int, help="Bind port.")
+@click.option(
+    "--allow-non-loopback",
+    is_flag=True,
+    default=False,
+    help="Required to bind any host other than loopback. This viewer has no "
+    "authentication of its own; off by default.",
+)
+def serve_command(
+    database_path: str, host: str, port: int, allow_non_loopback: bool
+) -> None:
+    """Start a local, read-only HTML viewer over an existing database
+    (Level 7, docs/decisions/ADR-003-local-read-only-web-viewer.md). Serves
+    only GET pages equivalent to investigate/authority/seal-finding; no
+    write endpoint exists."""
+    try:
+        server = make_server(
+            database_path, host=host, port=port, allow_non_loopback=allow_non_loopback
+        )
+    except WebViewerError as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"Serving {database_path!r} read-only on http://{host}:{port} (Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":

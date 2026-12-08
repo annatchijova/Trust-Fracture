@@ -177,6 +177,37 @@ This was explicitly the first level dropped if time ran out. It was reached;
 every invariant above is inherited and verified (see
 [LEVEL6_VALIDATION.md](LEVEL6_VALIDATION.md)).
 
+## Level 7 — Local read-only web viewer
+
+**Status: Done.** `trust-fracture serve` starts a local, read-only HTML
+viewer (`src/trust_fracture/web.py`): an index of node counts, a bounded
+path investigation page, an authority assessment page, and a
+seal-and-view page that renders a sealed `investigation_snapshot` through
+the exact same `report.render_report` function `render-report` uses — one
+presentation path for sealed data, not two. No write endpoint exists.
+
+This level explicitly reopens the deferral recorded in
+`docs/ARCHITECTURE.md`'s "What this architecture defers", `docs/REPORTING.md`,
+and `docs/QUERY_COOKBOOK.md` — by the author's explicit, informed decision,
+not a silent reversal of Level 6's "Done" status above. See
+[ADR-003](decisions/ADR-003-local-read-only-web-viewer.md) for the forces,
+the decision, and what this level still does not do.
+
+Standalone usefulness: an investigator can browse bounded-path
+investigations, authority assessments, and sealed findings interactively,
+without a CLI round-trip and a browser refresh per question.
+
+Carries forward: every route calls Level 2-6's existing read-only query,
+authority, and evidence functions — no new decision logic was written to
+support this, only a new delivery mechanism for results those layers
+already produce. Binds to loopback by default; the operator must pass
+`--allow-non-loopback` explicitly to bind elsewhere, and that still adds no
+authentication of its own.
+
+Explicitly out of scope for this level: `analyze-controls` and
+`compare-configurations` have no web route. A concrete need for either is
+a future, separate addition — see ADR-003's revisit trigger.
+
 ---
 
 ## Validation cadence

@@ -143,7 +143,12 @@ support a stronger statement.
 - Verify every sealed JSON artifact with `scripts/verify_finding.py` before
   sharing its HTML presentation.
 
-The cookbook deliberately stops short of an interactive query service. That
-would add another execution surface and a second presentation path; it should
-be reconsidered only when static reports and the typed CLI fail to answer a
-concrete investigative task.
+The cookbook deliberately stops short of an interactive *query* service: there
+is still no endpoint that accepts an arbitrary Cypher string. `trust-fracture
+serve` (Level 7, [ADR-003](decisions/ADR-003-local-read-only-web-viewer.md))
+is an interactive, read-only *viewer* over the same fixed set of typed
+operations this cookbook already documents (bounded investigate, authority,
+and a sealed seal-and-view page) -- it answers "browse these results without
+a CLI round-trip," not "run an ad hoc query." Direct Cypher remains for local
+inspection only; conclusions still come from the typed Python query layer and
+sealed reports.

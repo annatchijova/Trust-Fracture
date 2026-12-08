@@ -32,10 +32,15 @@ by the system never acquires authority over how it is evaluated:
    `CLAUDE.md` §5.2 (canonical, type-tagged, versioned serialization;
    SHA-256 digest; an independent, stdlib-only verifier). This is where a
    finding becomes immutable.
-7. **Presentation** — the CLI and its read-only HTML/SVG exporter. Renders
-   findings, exports reports, and provides the before/after comparison view.
-   It never computes a verdict itself; it only displays what the deterministic
-   engine has already sealed. An interactive web server remains deferred.
+7. **Presentation** — the CLI, its read-only HTML/SVG exporter, and a local
+   read-only web viewer (`docs/decisions/ADR-003-local-read-only-web-viewer.md`).
+   Renders findings, exports reports, and provides the before/after
+   comparison view. It never computes a verdict itself; it only displays
+   what the deterministic engine has already sealed. The web viewer binds
+   to loopback by default, serves GET-only routes over the same read-only
+   query functions the CLI already calls, and renders any sealed artifact
+   through the one existing HTML renderer -- it is not a second decision
+   engine or a second presentation path.
 
 Data flows strictly downward from 1→7 for ingestion and strictly upward
 from 3→7 for a query/investigation — no layer skips another to shortcut a
@@ -75,9 +80,11 @@ layer 7) must function with no LLM available at all.
 - The **evidence** layer depends on the standard library only
   (`hashlib`, `fractions.Fraction`, a hand-written canonical encoder) —
   no third-party serialization library is trusted with the sealed path.
-- The **presentation** (CLI) layer depends on `click` or `argparse` and,
-  optionally, the LLM narration component described above — the CLI's
-  core investigative commands must not require that optional component.
+- The **presentation** (CLI and web viewer) layer depends on `click` or
+  `argparse`, the standard library's `http.server` for the local web
+  viewer, and, optionally, the LLM narration component described above —
+  the CLI's core investigative commands must not require that optional
+  component.
 
 Every dependency added beyond these must be justified against a concrete
 force at the point it is introduced, per the discipline already applied
@@ -85,11 +92,18 @@ in `ADR-001`.
 
 ## What this architecture defers, and why
 
-- An interactive web or graphical frontend is deferred (Level 6, stretch
-  only). The current static HTML/SVG report exists because it reduces the
-  cost of inspecting sealed paths without adding a server, client runtime, or
-  second source of truth. More visualization requires evidence that it adds
-  investigative value rather than decoration.
+- A local, read-only web viewer now exists (Level 7, `ADR-003`), reopening
+  what was originally deferred here. What remains deferred: any write
+  endpoint over HTTP, authentication beyond loopback-only binding, and
+  `analyze-controls`/`compare-configurations` as web routes. A graphical
+  editor or a richer visualization than the current compact SVG path view
+  still requires evidence that it adds investigative value rather than
+  decoration, per the original reasoning below.
+- The static HTML/SVG report (and now the web viewer) exist because they
+  reduce the cost of inspecting sealed paths without adding a second source
+  of truth or a second decision engine — every route and export delegates
+  to the same deterministic query/evidence layers, never recomputing a
+  verdict of its own.
 - A hosted/paid LLM API is not required for the core product to function;
   if used at all, it is an optional narration layer per the section
   above, not a dependency of the investigation engine itself.

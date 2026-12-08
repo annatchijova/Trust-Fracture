@@ -10,7 +10,9 @@ from __future__ import annotations
 from html import escape
 from typing import Any
 
+from trust_fracture.boundaries import BoundaryDefinition, boundary_for_edge
 from trust_fracture.evidence import SealedFinding, verify_seal
+from trust_fracture.schema import NodeType
 
 
 MAX_VISUAL_PATHS = 24
@@ -49,11 +51,14 @@ def _require_envelope(document: dict[str, Any]) -> SealedFinding:
 
 
 def _path_records(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    if payload.get("artifact_type") == "configuration_comparison":
+    artifact = payload.get("artifact_type")
+    if artifact == "configuration_comparison":
         before = payload.get("before", {})
         if not isinstance(before, dict) or not isinstance(before.get("payload"), dict):
             raise ReportError("configuration comparison has no valid before snapshot")
         paths = before["payload"].get("paths", [])
+    elif artifact == "investigation_snapshot":
+        paths = payload.get("paths", [])
     else:
         interrupted = payload.get("interrupted_paths", [])
         remaining = payload.get("remaining_paths", [])
@@ -87,7 +92,32 @@ def _summary(payload: dict[str, Any]) -> tuple[str, str, str, str, str]:
             raise ReportError("configuration comparison has no valid control analysis")
         source = str(analysis.get("source_id", source))
         target = str(analysis.get("target_id", target))
+    elif artifact == "investigation_snapshot":
+        finding = payload.get("finding", {})
+        if not isinstance(finding, dict):
+            raise ReportError("investigation snapshot has no valid finding")
+        source = str(finding.get("source_id", source))
+        target = str(finding.get("target_id", target))
+        status = str(finding.get("epistemic_state", status))
+        guarantee = "not recorded"
     return artifact, source, target, status, guarantee
+
+
+def _boundary_between(previous: dict[str, Any], current: dict[str, Any]) -> BoundaryDefinition | None:
+    """The formal trust boundary crossed between two consecutive path
+    nodes, if any -- mirrors boundaries.boundary_crossings' own
+    node-type lookup, so the exported picture never claims a crossing the
+    CLI's text output (cli.py investigate_command) would not also report.
+    Returns None, rather than raising, for a node type outside the known
+    NodeType enum -- a malformed-but-digest-valid payload must still render."""
+    try:
+        source_type = NodeType(previous.get("type"))
+        target_type = NodeType(current.get("type"))
+    except ValueError:
+        return None
+    return boundary_for_edge(
+        source_type, target_type, str(previous.get("id", "")), str(current.get("id", ""))
+    )
 
 
 def _svg(paths: list[dict[str, Any]]) -> str:
@@ -107,10 +137,19 @@ def _svg(paths: list[dict[str, Any]]) -> str:
             node_type = _text(node.get("type", "node"))
             if index:
                 previous_x = x - 190 + 54
-                parts.append(
-                    f'<line class="edge" x1="{previous_x}" y1="{y}" '
-                    f'x2="{x - 54}" y2="{y}" />'
-                )
+                boundary = _boundary_between(nodes[index - 1], node)
+                if boundary is not None:
+                    parts.append(
+                        f'<line class="edge boundary-edge" x1="{previous_x}" y1="{y}" '
+                        f'x2="{x - 54}" y2="{y}">'
+                        f'<title>crosses boundary [{_text(boundary.boundary_id)}]: '
+                        f'{_text(boundary.description)}</title></line>'
+                    )
+                else:
+                    parts.append(
+                        f'<line class="edge" x1="{previous_x}" y1="{y}" '
+                        f'x2="{x - 54}" y2="{y}" />'
+                    )
             parts.append(
                 f'<rect class="node" x="{x - 54}" y="{y - 22}" width="108" height="44" rx="8" />'
             )
@@ -128,7 +167,11 @@ def render_report(document: dict[str, Any]) -> str:
     payload = envelope.payload
     artifact, source, target, status, guarantee = _summary(payload)
     paths = _path_records(payload)
-    limitations = payload.get("limitations", [])
+    if artifact == "investigation_snapshot":
+        finding = payload.get("finding", {})
+        limitations = finding.get("limitations", []) if isinstance(finding, dict) else []
+    else:
+        limitations = payload.get("limitations", [])
     if not isinstance(limitations, list):
         limitations = []
     digest = envelope.digest
@@ -169,7 +212,7 @@ def render_report(document: dict[str, Any]) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trust Fracture — {_text(artifact)}</title>
 <style>
-:root {{ color-scheme: light; font-family: system-ui, sans-serif; background: #f4f6f8; color: #17202a; }}
+:root {{ color-scheme: light dark; font-family: system-ui, sans-serif; background: #f4f6f8; color: #17202a; }}
 body {{ margin: 0; }}
 main {{ max-width: 1180px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }}
 .masthead, .card {{ background: white; border: 1px solid #d8dee4; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }}
@@ -182,12 +225,26 @@ code {{ overflow-wrap: anywhere; }}
 .graph-wrap {{ overflow-x: auto; border: 1px solid #d8dee4; border-radius: 8px; background: #fbfcfd; padding: .5rem; }}
 .graph {{ min-width: 720px; width: 100%; height: auto; }}
 .edge {{ stroke: #8a96a3; stroke-width: 2; }}
+.edge.boundary-edge {{ stroke: #c94a3b; stroke-width: 2.5; stroke-dasharray: 6 4; }}
 .node {{ fill: #e7f0ff; stroke: #356ac3; stroke-width: 1.5; }}
 .node-type, .node-id {{ fill: #17202a; text-anchor: middle; font-size: 11px; }}
 .node-type {{ font-weight: 700; }}
 .node-id {{ font-size: 10px; }}
 li {{ margin: .45rem 0; }}
 footer {{ color: #5b6770; font-size: .85rem; }}
+@media (prefers-color-scheme: dark) {{
+  :root {{ background: #141a20; color: #e4e9ee; }}
+  .masthead, .card {{ background: #1c242c; border-color: #2d3942; }}
+  .label {{ color: #8b98a3; }}
+  .status {{ background: #4a3a16; color: #ffdf9e; }}
+  .fact {{ background: #141a20; }}
+  .graph-wrap {{ border-color: #2d3942; background: #11161b; }}
+  .edge {{ stroke: #5c6a76; }}
+  .edge.boundary-edge {{ stroke: #e5756a; }}
+  .node {{ fill: #223047; stroke: #6f9eea; }}
+  .node-type, .node-id {{ fill: #e4e9ee; }}
+  footer {{ color: #8b98a3; }}
+}}
 </style>
 </head>
 <body>

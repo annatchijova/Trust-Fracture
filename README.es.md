@@ -6,7 +6,7 @@ Cuando un agente de IA lee contenido externo y puede invocar operaciones privile
 
 Trust Fracture es una herramienta de línea de comandos para investigar esas preguntas. Cargá una descripción del sistema y registrá las observaciones de traza que tengas. La herramienta guarda agentes, herramientas, fuentes, operaciones, permisos y políticas en un grafo de Relate. Podés explorar rutas con un límite de saltos, revisar la autoridad del actor y generar un hallazgo sellado con su evidencia y sus límites.
 
-**En construcción.** El sitio del proyecto está en construcción; este repositorio ofrece una CLI funcional y reportes HTML/SVG estáticos, todavía no una interfaz web interactiva. El grafo, la CLI de investigación y el sellado de hallazgos ya se pueden usar. El corpus contiene tres escenarios de investigación, cada uno con variantes vulnerable y protegida, además de seis controles negativos. El análisis estructural de controles y la comparación sellada antes/después ya están disponibles. [Plan de construcción](docs/LEVELS.md)
+**En construcción.** El sitio del proyecto está en construcción. Este repositorio ofrece una CLI funcional, reportes HTML/SVG estáticos y un visor web local de solo lectura (`trust-fracture serve`) sobre las mismas funciones de investigación de solo lectura. El grafo, la CLI de investigación y el sellado de hallazgos ya se pueden usar. El corpus contiene tres escenarios de investigación, cada uno con variantes vulnerable y protegida, además de seis controles negativos. El análisis estructural de controles y la comparación sellada antes/después ya están disponibles. [Plan de construcción](docs/LEVELS.md)
 
 ## Qué dice un hallazgo
 
@@ -46,6 +46,7 @@ La CLI devuelve `POTENTIAL_PATH` y el verificador confirma que el digest coincid
 - El [análisis de controles](docs/CONTROL_ANALYSIS.md) evalúa cortes propuestos y compara configuraciones persistidas antes/después.
 - Los [reportes legibles](docs/REPORTING.md) explican cómo exportar un resultado JSON sellado como HTML autocontenido.
 - El [recetario de consultas](docs/QUERY_COOKBOOK.md) ofrece recetas repetibles de la CLI y ejemplos de Cypher con límites explícitos.
+- La [decisión sobre el visor web local](docs/decisions/ADR-003-local-read-only-web-viewer.md) explica el comando `trust-fracture serve`, de solo lectura y solo accesible en localhost.
 - La [validación del nivel 6](docs/LEVEL6_VALIDATION.md) registra los límites, las pruebas y lo que queda pendiente.
 - El [modelo de amenazas](docs/THREAT_MODEL.md) define los supuestos y las fronteras de confianza.
 - El [registro de decisión sobre Relate](docs/decisions/ADR-001-language-selection.md) explica la elección del almacenamiento.

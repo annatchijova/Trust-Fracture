@@ -6,7 +6,7 @@ When an AI agent reads external content and can invoke privileged operations, an
 
 Trust Fracture is a CLI for investigating those questions. Give it a description of the system and the trace observations you have. It stores agents, tools, sources, operations, permissions, and policies in a Relate graph. You can inspect a bounded route, check the actor's authority, and produce a sealed finding that records the evidence and its limitations.
 
-**Under construction.** The project site is under construction; this repository currently provides a working CLI and static HTML/SVG reports, not an interactive web interface. The graph, investigation CLI, and sealed findings are usable today. The scenario corpus contains three investigation scenarios, each with vulnerable and protected variants, plus six negative controls. Structural control analysis and sealed before/after comparisons are available. [Build roadmap](docs/LEVELS.md)
+**Under construction.** The project site is under construction. This repository provides a working CLI, static HTML/SVG reports, and a local, read-only web viewer (`trust-fracture serve`) over the same read-only investigation functions. The graph, investigation CLI, and sealed findings are usable today. The scenario corpus contains three investigation scenarios, each with vulnerable and protected variants, plus six negative controls. Structural control analysis and sealed before/after comparisons are available. [Build roadmap](docs/LEVELS.md)
 
 ## What a finding says
 
@@ -46,6 +46,7 @@ The CLI reports `POTENTIAL_PATH` and the verifier reports a matching digest. To 
 - [Control analysis](docs/CONTROL_ANALYSIS.md) evaluates explicit candidate cuts and compares persisted before/after snapshots.
 - [Readable reports](docs/REPORTING.md) explains how to export a sealed JSON result as a self-contained HTML view.
 - The [query cookbook](docs/QUERY_COOKBOOK.md) gives repeatable CLI recipes and clearly bounded Cypher examples.
+- The [local web viewer decision](docs/decisions/ADR-003-local-read-only-web-viewer.md) explains the read-only, loopback-only `trust-fracture serve` command.
 - [Level 6 validation](docs/LEVEL6_VALIDATION.md) records the report boundary, tests, and remaining scope.
 - The [threat model](docs/THREAT_MODEL.md) defines the assumptions and trust boundaries.
 - The [Relate decision record](docs/decisions/ADR-001-language-selection.md) explains the storage choice.
