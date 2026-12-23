@@ -208,6 +208,53 @@ Explicitly out of scope for this level: `analyze-controls` and
 `compare-configurations` have no web route. A concrete need for either is
 a future, separate addition — see ADR-003's revisit trigger.
 
+## Level 8 — Real trace evidence (first cut)
+
+**Status: Done**, scoped narrowly. `trust-fracture ingest-otel` reads a
+real OTLP/JSON trace export and records a TraceEvent for every
+`gen_ai.execute_tool` span (OpenTelemetry's GenAI semantic conventions,
+status: Development) whose `gen_ai.tool.name` and `gen_ai.agent.name`
+match an existing Tool and Agent node's own `name` property, exactly and
+case-sensitively. A match binds the observation to the structural
+`INVOKES` edge between them when exactly one exists. Every span the
+engine cannot act on is reported with a reason — unmatched tool, unmatched
+agent, a tool-only span with no agent to correlate against, or a trace
+already recorded — never silently dropped and never used to guess or
+create a graph node from trace data alone.
+
+This closes the gap Levels 1-7 left: until now, the only way to promote a
+path past `POTENTIAL_PATH` was to type an `observe` command by hand for
+every edge, for every run. `ingest-otel` and `observe` write through the
+exact same mechanism (`GraphStore.record_observation`) — there is still
+only one way evidence enters the graph, just two ways to reach it.
+
+Standalone usefulness: an investigator who already has a structural
+scenario loaded (Level 1) and a real trace capturing some of its agents
+actually calling some of its tools can ingest that trace directly, without
+hand-typing `observe` once per edge, and get back a plain report of what
+did and did not become evidence.
+
+Carries forward: no change to the epistemic model, the sealed-finding
+format, or any promotion rule — `ingest-otel` is a second producer for
+`record_observation`'s existing contract, not a new one.
+
+**What this does not do, by design, not yet reached:**
+
+- Ingest any GenAI operation other than `execute_tool` — no `chat`,
+  `invoke_agent`, or retrieval spans become ContentArtifact/Instruction
+  evidence yet.
+- Correlate by anything other than an exact, case-sensitive name match —
+  no fuzzy matching, no span-attribute-to-node-id mapping convention, and
+  no handling for two nodes sharing one name (reported as ambiguous, not
+  guessed).
+- Read the OTLP protobuf/gRPC wire format — JSON export only.
+- Capture a live trace itself — `ingest-otel` reads a file already
+  exported by the instrumented system; this project does not run a
+  collector.
+
+A concrete need for any of these is a future, separate addition, the same
+way Level 7 recorded its own deferrals rather than silently expanding scope.
+
 ---
 
 ## Validation cadence

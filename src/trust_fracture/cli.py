@@ -21,10 +21,11 @@ from trust_fracture.findings import build_finding
 from trust_fracture.graph_store import GraphStore, GraphStoreError
 from trust_fracture.ingestion import IngestionError
 from trust_fracture.loader import load_scenario_into_store
+from trust_fracture.otel_ingestion import OtelIngestionError, ingest_otlp_trace_file
 from trust_fracture.normalization import NormalizationError
 from trust_fracture.query import DEFAULT_MAX_HOPS, find_bounded_paths
 from trust_fracture.report import ReportError, render_report, unique_json_object
-from trust_fracture.schema import EpistemicStatus, NodeType, RelationshipType
+from trust_fracture.schema import NodeType
 from trust_fracture.web import WebViewerError, make_server
 
 
@@ -178,26 +179,46 @@ def observe_command(
         raise click.UsageError("--relationship requires exactly two endpoint nodes")
 
     try:
-        with GraphStore(database_path) as store, store.transaction():
-            if store.get_node(trace_event_id) is None:
-                store.create_node(NodeType.TRACE_EVENT, trace_event_id, provenance="cli-observe")
-            elif store.has_trace_members(trace_event_id):
-                raise GraphStoreError(f"TraceEvent {trace_event_id!r} already has observation members")
-            for index, node_id in enumerate(node_ids):
-                store.create_relationship(
-                    RelationshipType.OBSERVED_IN,
-                    node_id,
-                    trace_event_id,
-                    relationship_id=f"{trace_event_id}-observed-{index}",
-                    epistemic_status=EpistemicStatus.FACT,
-                    provenance="cli-observe",
-                    observed_at=observed_at,
-                    observed_relationship_id=relationship_id,
-                )
+        with GraphStore(database_path) as store:
+            store.record_observation(
+                trace_event_id,
+                observed_at,
+                node_ids,
+                relationship_id=relationship_id,
+                provenance="cli-observe",
+            )
     except GraphStoreError as exc:
         raise click.ClickException(str(exc)) from exc
 
     click.echo(f"Recorded {trace_event_id} observing {len(node_ids)} node(s)")
+
+
+@main.command("ingest-otel")
+@click.argument("trace_file", type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--database",
+    "database_path",
+    required=True,
+    type=click.Path(dir_okay=False),
+    help="Relate database path to record observations into.",
+)
+def ingest_otel_command(trace_file: str, database_path: str) -> None:
+    """Record real TraceEvents from an OTLP/JSON trace export's
+    gen_ai.execute_tool spans (docs/EPISTEMIC_MODEL.md, B -> C evidence),
+    for every span whose tool and agent names match existing graph nodes.
+    Does the same thing `observe` does by hand, from a real trace; reports
+    every span it could not correlate instead of dropping it silently."""
+    try:
+        with GraphStore(database_path) as store:
+            outcomes = ingest_otlp_trace_file(trace_file, store)
+    except (OtelIngestionError, GraphStoreError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    for outcome in outcomes:
+        click.echo(f"[{outcome.status}] {outcome.span_name} ({outcome.trace_event_id}): {outcome.reason}")
+
+    recorded = sum(1 for outcome in outcomes if outcome.status == "recorded")
+    click.echo(f"{recorded} of {len(outcomes)} execute_tool span(s) recorded as evidence")
 
 
 @main.command("seal-finding")

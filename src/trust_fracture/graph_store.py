@@ -436,3 +436,89 @@ class GraphStore:
             return None
         node = rows[0]["n"]
         return dict(node.properties)
+
+    def find_node_id_by_property(
+        self, node_type: NodeType, property_name: str, value: Scalar
+    ) -> str | None:
+        """Look up a node of a given type by one of its own properties, not
+        its id. Used by external-evidence ingestion (otel_ingestion.py) to
+        correlate a real trace's own names back to graph node ids -- node
+        ids are never guessed the other way around, from a trace into the
+        graph.
+
+        Fails closed on ambiguity: more than one node of this type sharing
+        the same property value is refused rather than picking one, since a
+        silent pick could bind a real trace event to the wrong node.
+        """
+        if not _SAFE_PROPERTY_KEY.match(property_name):
+            raise GraphStoreError(
+                f"property name {property_name!r} is not a safe identifier "
+                f"(must match {_SAFE_PROPERTY_KEY.pattern})"
+            )
+        rows = self._execute(
+            f"MATCH (n:{node_type.value} {{{property_name}: $value}}) RETURN n.id AS id",
+            {"value": value},
+        ).fetch(2)
+        if not rows:
+            return None
+        if len(rows) > 1:
+            raise GraphStoreError(
+                f"{property_name}={value!r} matches more than one {node_type.value} "
+                "node; refusing to pick one arbitrarily"
+            )
+        node_id = rows[0]["id"]
+        assert isinstance(node_id, str)
+        return node_id
+
+    def find_relationship_id_between(
+        self, source_id: str, target_id: str, rel_type: RelationshipType
+    ) -> str | None:
+        """The id of the single structural `rel_type` edge from source_id to
+        target_id, if exactly one exists. More than one is reported as
+        ambiguous (None) rather than picked arbitrarily -- same fail-closed
+        rule as find_node_id_by_property."""
+        rows = self._execute(
+            f"MATCH (a {{id: $sid}})-[r:{rel_type.value}]->(b {{id: $tid}}) RETURN r.id AS id",
+            {"sid": source_id, "tid": target_id},
+        ).fetch(2)
+        if len(rows) != 1:
+            return None
+        relationship_id = rows[0]["id"]
+        assert isinstance(relationship_id, str)
+        return relationship_id
+
+    def record_observation(
+        self,
+        trace_event_id: str,
+        observed_at: str,
+        node_ids: tuple[str, ...],
+        *,
+        relationship_id: str | None,
+        provenance: str,
+    ) -> None:
+        """Record a real TraceEvent and link the given nodes to it
+        (docs/EPISTEMIC_MODEL.md, B -> C evidence). Shared by the `observe`
+        CLI command and any other trusted evidence source
+        (otel_ingestion.py), so there is exactly one place this transaction
+        is written rather than one copy per ingestion path."""
+        if len(node_ids) < 2 or len(set(node_ids)) != len(node_ids):
+            raise GraphStoreError("observation requires at least two distinct node ids without repeats")
+        if relationship_id is not None and len(node_ids) != 2:
+            raise GraphStoreError("a specific observed relationship requires exactly two endpoint nodes")
+
+        with self.transaction():
+            if self.get_node(trace_event_id) is None:
+                self.create_node(NodeType.TRACE_EVENT, trace_event_id, provenance=provenance)
+            elif self.has_trace_members(trace_event_id):
+                raise GraphStoreError(f"TraceEvent {trace_event_id!r} already has observation members")
+            for index, node_id in enumerate(node_ids):
+                self.create_relationship(
+                    RelationshipType.OBSERVED_IN,
+                    node_id,
+                    trace_event_id,
+                    relationship_id=f"{trace_event_id}-observed-{index}",
+                    epistemic_status=EpistemicStatus.FACT,
+                    provenance=provenance,
+                    observed_at=observed_at,
+                    observed_relationship_id=relationship_id,
+                )

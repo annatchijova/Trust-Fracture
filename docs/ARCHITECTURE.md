@@ -10,9 +10,18 @@ been built.
 The engine is separated into seven layers so that untrusted data ingested
 by the system never acquires authority over how it is evaluated:
 
-1. **Ingestion** — reads a scenario description (agents, tools, data
-   sources, content, permissions, policies) from local, synthetic input
-   files. This is the only layer that touches raw scenario input.
+1. **Ingestion** — reads untrusted external input. Two independent
+   sources exist: a scenario description (agents, tools, data sources,
+   content, permissions, policies) from local, synthetic input files; and,
+   from Level 8, a real OTLP/JSON trace export's `gen_ai.execute_tool`
+   spans. The scenario source flows into layer 2 to create new graph
+   nodes and edges. The trace source never creates a node: it only
+   correlates an existing node's own name to a real span and writes
+   straight into layer 3's evidence entrypoint
+   (`GraphStore.record_observation`), skipping layer 2 entirely because
+   there is no new schema shape to normalize, only a correlation against
+   what layer 2 already produced. This is the only layer that touches
+   raw external input.
 2. **Normalization** — converts ingested data into the typed node/edge
    shapes defined in `docs/GRAPH_MODEL.md`, attaching `epistemic_status`
    and `provenance` at creation time, never after the fact.

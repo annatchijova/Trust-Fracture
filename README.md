@@ -6,7 +6,7 @@ When an AI agent reads external content and can invoke privileged operations, an
 
 Trust Fracture is a CLI for investigating those questions. Give it a description of the system and the trace observations you have. It stores agents, tools, sources, operations, permissions, and policies in a Relate graph. You can inspect a bounded route, check the actor's authority, and produce a sealed finding that records the evidence and its limitations.
 
-**Under construction.** The project site is under construction. This repository provides a working CLI, static HTML/SVG reports, and a local, read-only web viewer (`trust-fracture serve`) over the same read-only investigation functions. The graph, investigation CLI, and sealed findings are usable today. The scenario corpus contains three investigation scenarios, each with vulnerable and protected variants, plus six negative controls. Structural control analysis and sealed before/after comparisons are available. [Build roadmap](docs/LEVELS.md)
+**Under construction.** The project site is under construction. This repository provides a working CLI, static HTML/SVG reports, and a local, read-only web viewer (`trust-fracture serve`) over the same read-only investigation functions. The graph, investigation CLI, and sealed findings are usable today. The scenario corpus contains three investigation scenarios, each with vulnerable and protected variants, plus six negative controls. Structural control analysis and sealed before/after comparisons are available. `trust-fracture ingest-otel` records real TraceEvent evidence straight from an OTLP/JSON trace export's `gen_ai.execute_tool` spans, instead of typing `observe` by hand for every edge. [Build roadmap](docs/LEVELS.md)
 
 ## What a finding says
 
