@@ -8,6 +8,7 @@ is no verdict yet at Level 1 -- that is Level 3).
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,12 +22,31 @@ from trust_fracture.findings import build_finding
 from trust_fracture.graph_store import GraphStore, GraphStoreError
 from trust_fracture.ingestion import IngestionError
 from trust_fracture.loader import load_scenario_into_store
-from trust_fracture.otel_ingestion import OtelIngestionError, ingest_otlp_trace_file
 from trust_fracture.normalization import NormalizationError
+from trust_fracture.otel_ingestion import OtelIngestionError, ingest_otlp_trace_file
 from trust_fracture.query import DEFAULT_MAX_HOPS, find_bounded_paths
 from trust_fracture.report import ReportError, render_report, unique_json_object
 from trust_fracture.schema import NodeType
 from trust_fracture.web import WebViewerError, make_server
+
+# Strips C0 control characters -- ESC (\x1b, the introducer of both the CSI
+# and OSC escape sequences a terminal interprets) and newline/carriage
+# return included -- from CLI text built from untrusted trace content
+# before it reaches click.echo. Click's own stripping
+# (click._compat.strip_ansi / should_strip_ansi) only removes CSI
+# sequences, only when stdout is not a tty, and never touches OSC
+# sequences in any case (confirmed by reading click's source, not
+# assumed) -- so an attacker-controlled span name reaches a real
+# interactive terminal completely unfiltered. Without this, a span name
+# can retitle the operator's terminal window or repaint the screen via
+# ANSI/OSC, or -- with no escape sequence at all -- forge an entire fake
+# "[recorded] ..." status line via an embedded newline. Both reproduced
+# independently against this CLI before this fix existed.
+_TERMINAL_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _sanitize_for_terminal(text: str) -> str:
+    return _TERMINAL_CONTROL_CHARS_RE.sub("", text)
 
 
 @click.group()
@@ -215,7 +235,8 @@ def ingest_otel_command(trace_file: str, database_path: str) -> None:
         raise click.ClickException(str(exc)) from exc
 
     for outcome in outcomes:
-        click.echo(f"[{outcome.status}] {outcome.span_name} ({outcome.trace_event_id}): {outcome.reason}")
+        line = f"[{outcome.status}] {outcome.span_name} ({outcome.trace_event_id}): {outcome.reason}"
+        click.echo(_sanitize_for_terminal(line))
 
     recorded = sum(1 for outcome in outcomes if outcome.status == "recorded")
     click.echo(f"{recorded} of {len(outcomes)} execute_tool span(s) recorded as evidence")

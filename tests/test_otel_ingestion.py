@@ -227,3 +227,73 @@ def test_ingest_otel_cli_command(tmp_path: Path) -> None:
 
     with GraphStore(database, read_only=True) as store:
         assert store.common_trace_events("agent-1", "tool-1") != ()
+
+
+def test_ingest_otel_cli_strips_ansi_escape_sequences_from_an_untrusted_span_name(
+    tmp_path: Path,
+) -> None:
+    """Click's own ANSI stripping (click._compat.strip_ansi) only matches
+    CSI sequences and only when stdout is not a tty -- it never strips OSC
+    sequences (\\x1b]...) at all. An untrusted span name carrying either
+    must not reach terminal-interpretable bytes in this CLI's own output."""
+    import json
+
+    runner = CliRunner()
+    database = tmp_path / "cli-otel.rl"
+    fixture = Path(__file__).with_name("fixtures") / "minimal_scenario.json"
+    loaded = runner.invoke(main, ["load", str(fixture), "--database", str(database)])
+    assert loaded.exit_code == 0, loaded.output
+
+    evil_name = "\x1b[2J\x1b[H\x1b]0;PWNED\x07execute_tool demo-tool\x1b[31mINJECTED\x1b[0m"
+    trace_path = tmp_path / "trace.json"
+    trace_path.write_text(json.dumps(_trace(_span(tool_name="demo-tool"))), encoding="utf-8")
+    trace = json.loads(trace_path.read_text())
+    trace["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["name"] = evil_name
+    trace_path.write_text(json.dumps(trace), encoding="utf-8")
+
+    result = runner.invoke(main, ["ingest-otel", str(trace_path), "--database", str(database)])
+
+    assert result.exit_code == 0, result.output
+    assert "\x1b" not in result.output
+    assert "PWNED" in result.output
+    assert "execute_tool demo-tool" in result.output
+    assert "INJECTED" in result.output
+
+
+def test_ingest_otel_cli_strips_newline_from_span_name_to_prevent_log_line_forgery(
+    tmp_path: Path,
+) -> None:
+    """A span name containing a raw newline, with no escape sequence at
+    all, used to let one skipped span forge an entire fake standalone
+    "[recorded] ..." status line -- confirmed reproducible before this
+    fix. The forged content must stay part of the one real status line,
+    never become a second line of its own."""
+    import json
+
+    runner = CliRunner()
+    database = tmp_path / "cli-otel.rl"
+    fixture = Path(__file__).with_name("fixtures") / "minimal_scenario.json"
+    loaded = runner.invoke(main, ["load", str(fixture), "--database", str(database)])
+    assert loaded.exit_code == 0, loaded.output
+
+    forged_line = "[recorded] totally-legit-tool (fake-id): bound to the INVOKES edge FORGED"
+    evil_name = f"demo-tool\n{forged_line}"
+    trace_path = tmp_path / "trace.json"
+    trace_path.write_text(
+        json.dumps(_trace(_span(tool_name="nonexistent-tool", agent_name="demo-agent"))),
+        encoding="utf-8",
+    )
+    trace = json.loads(trace_path.read_text())
+    trace["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["name"] = evil_name
+    trace_path.write_text(json.dumps(trace), encoding="utf-8")
+
+    result = runner.invoke(main, ["ingest-otel", str(trace_path), "--database", str(database)])
+
+    assert result.exit_code == 0, result.output
+    lines = [line for line in result.output.splitlines() if line.startswith("[")]
+    assert len(lines) == 1, (
+        "a span name must never split into more than one status line",
+        result.output,
+    )
+    assert lines[0].startswith("[skipped] demo-tool")
+    assert forged_line in lines[0]
