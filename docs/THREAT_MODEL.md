@@ -76,6 +76,29 @@ Each boundary gets a formal definition or an explicit evaluation rule in
 `docs/GRAPH_MODEL.md` and `docs/EPISTEMIC_MODEL.md` — a boundary is never
 left as an implicit assumption in the engine's code.
 
+## Handling output that describes a real system
+
+Everything above concerns the synthetic scenario corpus. Point this
+project at a real agent system's own structure, instead, and every
+artifact it produces inherits that system's own sensitivity: the sealed
+finding (`seal-finding --out`) and the rendered report
+(`render-report --out`) each name the confirmed or potential attack path
+in the real system described, in plain text, as a single portable file.
+
+The evidence database itself (the `.rl` file `GraphStore` opens) gets
+`0600` unconditionally from the `relate-db` SDK, independent of this
+project's own code. Exported findings and reports are written `0600` to
+match, rather than left to depend on the caller's umask (a residual-value
+gap a RACCOON pass found and closed: these files had been inheriting
+whatever the ambient umask produced, commonly world- or group-readable).
+
+This project cannot protect the scenario or OTLP trace file an operator
+hands it as *input* before it is ever read — that file is the operator's
+own, created before this project exists in the picture. If it describes a
+real system rather than the synthetic corpus, handle it with the same
+care as the sealed findings above: do not leave it in a shared or
+world-readable location once the investigation is done.
+
 ## Explicit non-goals
 
 - Not a general network or host security scanner.

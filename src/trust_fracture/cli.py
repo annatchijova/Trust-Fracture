@@ -8,6 +8,7 @@ is no verdict yet at Level 1 -- that is Level 3).
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -296,6 +297,15 @@ def seal_finding_command(
             raise click.ClickException("finding output must differ from the evidence database")
         with click.open_file(out_path, "w", encoding="utf-8", atomic=True) as f:
             f.write(output)
+        # RACCOON pass: the evidence database (GraphStore -> relate.connect)
+        # gets 0600 from the relate-db SDK itself, unconditionally. This
+        # exported file names the same real system's confirmed or
+        # potential attack path -- residual information with the same
+        # value to an adversary -- but inherited only the ambient umask
+        # from click's atomic write, e.g. 0644/0664 on an ordinary
+        # developer machine. Matched to the sibling artifact's own
+        # protection level rather than left to depend on umask.
+        os.chmod(out_path, 0o600)
         click.echo(f"Sealed finding ({finding.epistemic_state.value}) written to {out_path}")
     else:
         click.echo(output)
@@ -335,6 +345,7 @@ def render_report_command(report_file: str, out_path: str | None) -> None:
     try:
         with click.open_file(out_path, "w", encoding="utf-8", atomic=True) as stream:
             stream.write(html)
+        os.chmod(out_path, 0o600)  # RACCOON pass -- same reasoning as seal_finding_command
     except OSError as exc:
         click.echo(html)
         raise click.ClickException(

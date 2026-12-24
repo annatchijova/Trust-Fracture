@@ -91,6 +91,38 @@ def test_seal_finding_preserves_evidence_database(database: Path, alias: str) ->
     assert database.read_bytes() == original
 
 
+def test_seal_finding_output_file_is_owner_only(database: Path, tmp_path: Path) -> None:
+    """RACCOON pass: a sealed finding names a real confirmed-or-potential
+    attack path in whatever system the database describes -- the same
+    class of residual information the evidence database itself already
+    gets 0600 for, from relate-db's own defaults. The exported file used
+    to inherit only the ambient umask via click's atomic write."""
+    destination = tmp_path / "finding.json"
+    result = CliRunner().invoke(main, [
+        "seal-finding", "--database", str(database), "--source", "agent-1",
+        "--target", "tool-1", "--actor", "agent-1", "--operation", "tool-1",
+        "--finding-id", "perm-finding", "--out", str(destination),
+    ])
+    assert result.exit_code == 0, result.output
+    assert (destination.stat().st_mode & 0o777) == 0o600
+
+
+def test_render_report_output_file_is_owner_only(database: Path, tmp_path: Path) -> None:
+    finding_path = tmp_path / "finding.json"
+    sealed = CliRunner().invoke(main, [
+        "seal-finding", "--database", str(database), "--source", "agent-1",
+        "--target", "tool-1", "--actor", "agent-1", "--operation", "tool-1",
+        "--finding-id", "perm-report", "--out", str(finding_path),
+    ])
+    assert sealed.exit_code == 0, sealed.output
+
+    html_path = tmp_path / "report.html"
+    result = CliRunner().invoke(main, ["render-report", str(finding_path), "--out", str(html_path)])
+
+    assert result.exit_code == 0, result.output
+    assert (html_path.stat().st_mode & 0o777) == 0o600
+
+
 def test_equal_rank_findings_have_the_same_digest_in_reversed_path_order(database: Path) -> None:
     from dataclasses import replace
 
