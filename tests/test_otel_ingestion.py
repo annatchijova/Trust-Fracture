@@ -65,6 +65,44 @@ def test_iter_execute_tool_spans_keeps_only_qualifying_spans() -> None:
     assert spans[1].agent_name is None
 
 
+@pytest.mark.parametrize(
+    "trace",
+    [
+        {"resourceSpans": "oops"},
+        {"resourceSpans": ["not-an-object"]},
+        {"resourceSpans": [{"scopeSpans": "oops"}]},
+        {"resourceSpans": [{"scopeSpans": [{"spans": {"not": "a-list"}}]}]},
+        {"resourceSpans": [{"scopeSpans": [{"spans": ["not-an-object"]}]}]},
+        {
+            "resourceSpans": [
+                {
+                    "scopeSpans": [
+                        {
+                            "spans": [
+                                {
+                                    "traceId": "a" * 32,
+                                    "spanId": "b" * 16,
+                                    "startTimeUnixNano": "1",
+                                    "attributes": [
+                                        {"key": ["unhashable"], "value": {"stringValue": "y"}}
+                                    ],
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+    ],
+)
+def test_iter_execute_tool_spans_tolerates_malformed_otlp_shapes(trace: dict) -> None:
+    """A broken exporter or a crafted file is untrusted input at every
+    level of this walk, not only at the attribute-value level -- each of
+    these was an uncaught AttributeError/TypeError crash before
+    _iter_dicts existed."""
+    assert iter_execute_tool_spans(trace) == []
+
+
 def test_load_otlp_trace_file_rejects_non_otlp_json(tmp_path: Path) -> None:
     path = tmp_path / "not-a-trace.json"
     path.write_text('{"nodes": []}', encoding="utf-8")
@@ -145,6 +183,17 @@ def test_ingest_reports_duplicate_on_second_ingest(minimal_store: GraphStore) ->
     second = ingest_otlp_trace(_trace(_span()), minimal_store)
     assert second[0].status == "duplicate"
     assert "already has observation members" in second[0].reason
+
+
+@pytest.mark.parametrize("start_time", ["99999999999999999999999", "-99999999999999999999", str(10**300)])
+def test_ingest_skips_span_with_timestamp_out_of_range_instead_of_crashing(
+    minimal_store: GraphStore, start_time: str,
+) -> None:
+    outcomes = ingest_otlp_trace(_trace(_span(start_time=start_time)), minimal_store)
+
+    assert outcomes[0].status == "skipped"
+    assert "does not convert to a valid timestamp" in outcomes[0].reason
+    assert minimal_store.common_trace_events("agent-1", "tool-1") == ()
 
 
 def test_ingest_otlp_trace_file_reads_from_disk(minimal_store: GraphStore, tmp_path: Path) -> None:

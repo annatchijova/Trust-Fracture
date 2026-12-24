@@ -93,6 +93,27 @@ def _decode_string_attribute(value: Any) -> str | None:
     return None
 
 
+def _iter_dicts(value: Any, key: str) -> list[dict[str, Any]]:
+    """`value.get(key)`, filtered to the dict entries of whatever that
+    actually is. An OTLP/JSON trace export is untrusted, possibly
+    malformed input (a broken exporter, not only an adversary): any of
+    resourceSpans/scopeSpans/spans/attributes can legally be missing, and
+    an attacker or a bug can make any of them the wrong JSON type (a
+    string where a list was expected, a list of strings where a list of
+    objects was expected) -- confirmed reachable as an uncaught
+    AttributeError/TypeError crash during this module's own build.
+    Anything not shaped like a list of objects contributes nothing here,
+    silently; this function's contract is "best-effort structural
+    parsing", not validation -- ingest_otlp_trace reports what it did and
+    did not act on at the span level, not at this level."""
+    if not isinstance(value, dict):
+        return []
+    items = value.get(key)
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict)]
+
+
 def iter_execute_tool_spans(trace: dict[str, Any]) -> list[OtelToolSpan]:
     """Every `gen_ai.execute_tool` span in an OTLP/JSON trace export that
     carries a required gen_ai.tool.name. A span missing it is not a GenAI
@@ -101,13 +122,13 @@ def iter_execute_tool_spans(trace: dict[str, Any]) -> list[OtelToolSpan]:
     caller (ingest_otlp_trace) is responsible for reporting what it does
     and does not act on."""
     spans: list[OtelToolSpan] = []
-    for resource_span in trace.get("resourceSpans", []) or []:
-        for scope_span in resource_span.get("scopeSpans", []) or []:
-            for span in scope_span.get("spans", []) or []:
+    for resource_span in _iter_dicts(trace, "resourceSpans"):
+        for scope_span in _iter_dicts(resource_span, "scopeSpans"):
+            for span in _iter_dicts(scope_span, "spans"):
                 attributes = {
                     entry["key"]: entry.get("value")
-                    for entry in span.get("attributes", []) or []
-                    if isinstance(entry, dict) and "key" in entry
+                    for entry in _iter_dicts(span, "attributes")
+                    if isinstance(entry.get("key"), str)
                 }
                 operation_name = _decode_string_attribute(attributes.get("gen_ai.operation.name"))
                 if operation_name != EXECUTE_TOOL_OPERATION:
@@ -197,9 +218,26 @@ def ingest_otlp_trace(
         relationship_id = store.find_relationship_id_between(
             agent_id, tool_id, RelationshipType.INVOKES
         )
-        observed_at = datetime.fromtimestamp(
-            span.start_time_unix_nano / 1_000_000_000, tz=timezone.utc
-        ).isoformat()
+        try:
+            observed_at = datetime.fromtimestamp(
+                span.start_time_unix_nano / 1_000_000_000, tz=timezone.utc
+            ).isoformat()
+        except (ValueError, OverflowError, OSError) as exc:
+            # A span's own startTimeUnixNano is attacker- or
+            # instrumentation-bug-controlled content, same as any other
+            # attribute on it (confirmed reachable: an out-of-range or
+            # absurdly large value otherwise raises uncaught here and
+            # aborts every remaining span in the file, not just this one).
+            outcomes.append(
+                IngestOutcome(
+                    trace_event_id,
+                    span.name,
+                    "skipped",
+                    f"startTimeUnixNano {span.start_time_unix_nano} does not "
+                    f"convert to a valid timestamp: {exc}",
+                )
+            )
+            continue
 
         try:
             store.record_observation(
